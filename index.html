@@ -177,7 +177,8 @@
       border-radius: 3px;
     }
     #viewport.tool-select .image-layer {
-      z-index: 5;
+      z-index: 6;
+      pointer-events: none !important;
     }
     #viewport.tool-select .pasted-img-wrap {
       pointer-events: auto;
@@ -240,7 +241,15 @@
       background: #fff1f2;
     }
     #viewport.tool-select .text-layer {
-      pointer-events: auto;
+      pointer-events: auto !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
+      z-index: 5 !important;
+    }
+    #viewport.tool-select .text-layer > span {
+      pointer-events: auto !important;
+      user-select: text !important;
+      -webkit-user-select: text !important;
     }
     #viewport:not(.tool-select),
     #viewport:not(.tool-select) .text-layer {
@@ -324,7 +333,8 @@
       display: flex;
       justify-content: center;
       justify-content: safe center;
-      min-width: 100%;
+      width: 100%;
+      min-width: max-content;
     }
     .spread-row {
       display: flex;
@@ -334,7 +344,8 @@
       justify-content: safe center;
       gap: 16px;
       flex-wrap: nowrap;
-      min-width: 100%;
+      width: 100%;
+      min-width: max-content;
     }
     .page-label-pill {
       position: absolute;
@@ -733,6 +744,42 @@
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
 
+    /* Fixed dead-center PDF stage: sidebars float as overlay drawers (zero jump/reflow!) */
+    #sidebar {
+      position: absolute !important;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 35;
+      box-shadow: 8px 0 28px rgba(15, 23, 42, 0.12);
+    }
+    #omrPanel {
+      position: absolute !important;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 35;
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.12);
+    }
+    #memoPanel {
+      position: absolute !important;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      z-index: 34;
+      box-shadow: -8px 0 28px rgba(15, 23, 42, 0.12);
+    }
+    #omrPanel:not(.hidden) ~ #memoPanel {
+      right: 320px;
+    }
+    html.dark #sidebar {
+      box-shadow: 8px 0 32px rgba(0, 0, 0, 0.45);
+    }
+    html.dark #omrPanel,
+    html.dark #memoPanel {
+      box-shadow: -8px 0 32px rgba(0, 0, 0, 0.45);
+    }
+
     /* Layout C: Focus / Zen Mode */
     #zenExitPill {
       position: fixed;
@@ -847,9 +894,13 @@
       </button>
 
       <input type="file" id="pdfFileInput" accept="application/pdf" class="hidden" />
-      <button id="openUploadBtn" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
+      <button id="openUploadBtn" class="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition cursor-pointer">
         <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
         <span class="hide-sm">PDF 열기</span>
+      </button>
+      <button type="button" id="headerDriveBackupBtn" class="tool-btn border border-sky-200 bg-sky-50/90 text-sky-700 hover:bg-sky-100 h-7 px-2 rounded-lg" title="Google Drive 초경량 백업 저장">
+        <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-600"></i>
+        <span class="hide-sm text-[11px] font-semibold">백업</span>
       </button>
 
       <!-- Clean More Menu (tucks secondary tools away so header stays calm) -->
@@ -4816,6 +4867,8 @@
     $('driveBackupSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
     $('driveBackupRestoreBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('omrDriveSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
+    const hDriveBtn = $('headerDriveBackupBtn');
+    if (hDriveBtn) hDriveBtn.addEventListener('click', () => uploadBackupToDrive(false));
     $('omrDriveLoadBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('driveExportJsonBtn').addEventListener('click', () => $('exportBackupBtn').click());
     $('driveImportJsonBtn').addEventListener('click', () => $('importBackupInput').click());
@@ -6237,8 +6290,24 @@
       if (zt && td) zt.textContent = td.textContent;
     }, 500);
 
-    const APP_VERSION = '1.0.5';
+    const APP_VERSION = '1.0.7';
     const APP_CHANGELOG = [
+      {
+        version: '1.0.7',
+        date: '2026-12-28',
+        items: [
+          '사이드바 · OMR · 단어장을 오버레이 드로어로 전환해 열거나 닫아도 PDF가 항상 화면 정중앙에 고정'
+        ]
+      },
+      {
+        version: '1.0.6',
+        date: '2026-12-28',
+        items: [
+          'PDF 열기 옆에 작은 Google Drive 백업 버튼 추가',
+          '선택/복사 모드에서 텍스트 레이어 우선순위 수정(글자 선택 정상 동작)',
+          '사이드바 닫힘 시 페이지 중앙 정렬·가로 스크롤 초기화 보정'
+        ]
+      },
       {
         version: '1.0.5',
         date: '2026-12-28',
@@ -6262,23 +6331,6 @@
           '지우개로 복붙 이미지가 지워지지 않도록 보호 (우클릭 → 이미지 지우기만 지원)',
           '영역 캡처 시 복붙한 사진과 위 필기까지 화면 그대로 함께 캡처',
           '다크모드 밝은 박스·호버 플래시·글자 대비 전면 정리'
-        ]
-      },
-      {
-        version: '1.0.2',
-        date: '2026-12-28',
-        items: [
-          'Ctrl+V로 페이지에 사진 붙여넣기 · 이동 · 크기 조절 · 삭제(×) 지원',
-          '왼쪽 하단 + 빈 페이지 버튼 추가 (모눈종이 그림메모 노트)',
-          '붙여넣은 이미지 위에 펜 · 형광펜으로 자유롭게 필기 가능'
-        ]
-      },
-      {
-        version: '1.0.1',
-        date: '2026-12-28',
-        items: [
-          '1장/2장 전환 및 좌우 위치 바꾸기 시 보고 있던 페이지 고정(점프 버그 수정)',
-          '레이아웃 변경 시 스크롤 이벤트 간섭 차단 및 보이는 페이지 즉시 재렌더링'
         ]
       }
     ].slice(0, 5);
