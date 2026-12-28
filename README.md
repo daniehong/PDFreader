@@ -6,7 +6,7 @@
 3. Build and deployment에서 `Deploy from a branch`를 선택합니다.
 4. Branch는 `main`, 폴더는 `/(root)`로 설정하고 Save를 누릅니다.
 5. 배포가 완료되면 다음 주소에서 실행됩니다:
-   https://daniehong.github.io/EJU-DPF-/
+   https://daniehong.github.io/PDFreader/
 
 ## 참고
 - 이 앱은 정적 HTML 앱이라 별도의 서버 코드나 빌드 과정이 필요하지 않습니다.
