@@ -941,7 +941,7 @@
 <body class="flex flex-col h-screen overflow-hidden">
 
   <!-- Top App Header -->
-  <header class="h-10 shrink-0 bg-white border-b border-slate-200 px-2.5 flex items-center justify-between gap-2 z-30">
+  <header class="h-10 shrink-0 bg-white border-b border-slate-200 px-2.5 flex items-center justify-between gap-2 relative z-[45]">
     <div class="flex items-center gap-2 min-w-0">
       <button id="toggleSidebarBtn" class="tool-btn px-2" title="사이드바 열기/닫기">
         <i data-lucide="panel-left" class="w-4 h-4"></i>
@@ -999,7 +999,7 @@
         <button id="moreMenuBtn" class="tool-btn border border-slate-200 h-8 px-2" title="더보기 메뉴">
           <i data-lucide="more-horizontal" class="w-4 h-4"></i>
         </button>
-        <div id="moreMenuDropdown" class="hidden absolute right-0 mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 text-xs">
+        <div id="moreMenuDropdown" class="hidden absolute right-0 mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl py-1.5 z-50 text-xs">
           <button id="darkModeBtn" class="w-full px-3 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 cursor-pointer">
             <i data-lucide="moon" class="w-3.5 h-3.5" id="darkModeIcon"></i>
             <span id="darkModeLabel">다크모드</span>
@@ -1009,12 +1009,12 @@
               <i data-lucide="eye" class="w-3 h-3"></i>
               <span>PDF 눈 보호 필터</span>
             </div>
-            <div class="grid grid-cols-5 gap-1 text-[9px]" id="pdfFilterMenuGroup">
-              <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="none">원본</button>
-              <button type="button" class="pdf-filter-opt h-6 rounded border border-amber-200 bg-[#fdf5e6] hover:bg-[#faf0e6] text-slate-800 cursor-pointer" data-filter="ivory">아이보리</button>
-              <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="dim">어둡게</button>
-              <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="sepia">세피아</button>
-              <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="invert">반전</button>
+            <div class="grid grid-cols-5 gap-1 text-[10px]" id="pdfFilterMenuGroup">
+              <button type="button" class="pdf-filter-opt h-6 px-1 whitespace-nowrap rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="none">원본</button>
+              <button type="button" class="pdf-filter-opt h-6 px-1 whitespace-nowrap rounded border border-amber-200 bg-[#fdf5e6] hover:bg-[#faf0e6] text-slate-800 cursor-pointer" data-filter="ivory">아이보리</button>
+              <button type="button" class="pdf-filter-opt h-6 px-1 whitespace-nowrap rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="dim">어둡게</button>
+              <button type="button" class="pdf-filter-opt h-6 px-1 whitespace-nowrap rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="sepia">세피아</button>
+              <button type="button" class="pdf-filter-opt h-6 px-1 whitespace-nowrap rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="invert">반전</button>
             </div>
           </div>
           <button id="driveSyncBtn" class="w-full px-3 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 cursor-pointer">
@@ -1222,9 +1222,15 @@
       <div id="modeBanner" class="hidden shrink-0 px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <i data-lucide="crop" class="w-3.5 h-3.5 text-amber-600 shrink-0"></i>
-          <span id="modeBannerText" class="truncate">캡처할 영역을 마우스로 드래그하세요. 밑줄·형광펜도 함께 찍힙니다. (ESC 취소)</span>
+          <span id="modeBannerText" class="truncate">화면 어디든 드래그하면 여러 페이지·사진·필기까지 한 번에 캡처됩니다. (ESC 취소)</span>
         </div>
         <button id="cancelScreenshotModeBtn" class="text-xs font-semibold text-amber-800 hover:underline shrink-0 cursor-pointer">취소</button>
+      </div>
+      <!-- Full-screen / multi-page screenshot drag overlay -->
+      <div id="viewportCaptureOverlay" class="hidden fixed inset-0 z-[46] cursor-crosshair select-none touch-none" style="background: rgba(15, 23, 42, 0.08);">
+        <div id="viewportCaptureRect" class="hidden absolute border-2 border-dashed border-amber-500 bg-amber-400/15 pointer-events-none" style="box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.24);">
+          <span id="viewportCaptureBadge" class="absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-mono whitespace-nowrap"></span>
+        </div>
       </div>
 
       <!-- Collapsible PDF Text Search Bar (Ctrl+F) -->
@@ -2063,6 +2069,7 @@
       importBackupBtn: $('importBackupBtn'),
       importBackupInput: $('importBackupInput'),
       confirmModal: $('confirmModal'),
+      driveModal: $('driveModal'),
       confirmTitle: $('confirmTitle'),
       confirmMessage: $('confirmMessage'),
       confirmCancelBtn: $('confirmCancelBtn'),
@@ -2217,15 +2224,29 @@
     function savePdfBinary(id, arrayBuffer) {
       const copy = arrayBuffer.slice(0);
       memPdfBytes.set(id, copy);
-      if (!state.dbAvailable || !state.db) return Promise.resolve();
+      if (!state.dbAvailable || !state.db) {
+        showToast('브라우저 저장소(IndexedDB)를 사용할 수 없어 현재 세션에만 열립니다.');
+        return Promise.resolve(false);
+      }
       return new Promise((resolve) => {
         try {
           const tx = state.db.transaction('pdfs', 'readwrite');
           tx.objectStore('pdfs').put({ id, data: copy });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => resolve();
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = (ev) => {
+            const msg = ev && ev.target && ev.target.error && ev.target.error.name === 'QuotaExceededError'
+              ? '저장 공간이 부족해 PDF를 저장하지 못했습니다. 현재 세션에서만 열립니다.'
+              : 'PDF 브라우저 저장에 실패했습니다. 현재 세션에서만 열립니다.';
+            showToast(msg);
+            resolve(false);
+          };
+          tx.onabort = () => {
+            showToast('PDF 브라우저 저장이 중단되었습니다. 현재 세션에서만 열립니다.');
+            resolve(false);
+          };
         } catch (err) {
-          resolve();
+          showToast('PDF 브라우저 저장 중 오류가 발생했습니다.');
+          resolve(false);
         }
       });
     }
@@ -2276,7 +2297,51 @@
       return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
     }
 
-    function persistState() {
+    const memPastedImages = new Map();
+    function savePastedImageBlob(id, dataUrl) {
+      if (!id || !dataUrl) return;
+      memPastedImages.set(id, dataUrl);
+      if (state.dbAvailable && state.db) {
+        saveScrapImage('pimg_' + id, dataUrl);
+      }
+    }
+    function loadPastedImageBlob(id) {
+      if (memPastedImages.has(id)) return Promise.resolve(memPastedImages.get(id));
+      return loadScrapImage('pimg_' + id).then((url) => {
+        if (url) memPastedImages.set(id, url);
+        return url;
+      });
+    }
+    function deletePastedImageBlob(id) {
+      if (!id) return;
+      memPastedImages.delete(id);
+      if (state.dbAvailable && state.db) deleteScrapImage('pimg_' + id);
+    }
+
+    let _lastQuotaToastAt = 0;
+    function stripAnnotationsForStorage(annotationsObj) {
+      if (!annotationsObj || typeof annotationsObj !== 'object') return {};
+      if (!state.dbAvailable) return annotationsObj;
+      const out = {};
+      Object.entries(annotationsObj).forEach(([docId, pages]) => {
+        if (!pages || typeof pages !== 'object') return;
+        out[docId] = {};
+        Object.entries(pages).forEach(([pNum, list]) => {
+          if (!Array.isArray(list)) return;
+          out[docId][pNum] = list.map((item) => {
+            if (item && item.type === 'image' && item.dataUrl) {
+              savePastedImageBlob(item.id, item.dataUrl);
+              const { dataUrl, ...rest } = item;
+              return { ...rest, hasIdbImage: true };
+            }
+            return item;
+          });
+        });
+      });
+      return out;
+    }
+
+    function persistState(skipDriveAutoUpload = false) {
       try {
         const scrapMeta = state.scraps.map((s) => {
           if (state.dbAvailable) {
@@ -2285,9 +2350,10 @@
           }
           return s;
         });
+        const cleanAnnotations = stripAnnotationsForStorage(state.annotations);
         const payload = {
           docs: state.docs,
-          annotations: state.annotations,
+          annotations: cleanAnnotations,
           scraps: scrapMeta,
           omr: state.omr,
           scoreHistory: state.scoreHistory,
@@ -2308,14 +2374,19 @@
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         els.storageStatusText.textContent = '브라우저 자동 저장됨';
-        if (state.driveAutoUpload && state.driveAccessToken) {
+        if (!skipDriveAutoUpload && state.driveAutoUpload && state.driveAccessToken) {
           clearTimeout(window._driveAutoTimer);
           window._driveAutoTimer = setTimeout(() => {
             if (typeof uploadBackupToDrive === 'function') uploadBackupToDrive(true);
           }, 3000);
         }
       } catch (err) {
-        els.storageStatusText.textContent = '용량 제한: 백업(.json) 권장';
+        els.storageStatusText.textContent = '용량 초과: 저장 중단됨';
+        const now = Date.now();
+        if (now - _lastQuotaToastAt > 8000) {
+          _lastQuotaToastAt = now;
+          showToast('저장 공간(localStorage) 한도를 초과해 필기·채점이 저장되지 않을 수 있습니다. JSON 백업 후 불필요한 데이터를 정리해 주세요.');
+        }
       }
     }
 
@@ -2676,7 +2747,7 @@
       box: '박스 모드 · 핵심 문단이나 선택지에 사각형 테두리를 치세요',
       text: '메모 모드 · 원하는 위치를 클릭해 단어·해설 메모를 남기세요 (더블클릭 수정)',
       eraser: '지우개 모드 · 지울 밑줄·형광펜·메모 위를 문지르세요',
-      screenshot: '영역 스크린샷 모드 · 캡처할 범위를 마우스로 드래그하세요'
+      screenshot: '화면 전체 캡처 모드 · 여러 페이지·여백 포함 원하는 범위를 드래그하세요 (ESC 취소)'
     };
 
     function setTool(tool) {
@@ -2712,11 +2783,20 @@
       }
 
       els.modeBanner.classList.toggle('hidden', tool !== 'screenshot');
+      const vcOverlay = $('viewportCaptureOverlay');
+      if (vcOverlay) {
+        vcOverlay.classList.toggle('hidden', tool !== 'screenshot');
+        const vcRect = $('viewportCaptureRect');
+        if (tool !== 'screenshot' && vcRect) vcRect.classList.add('hidden');
+      }
       els.statusToolText.textContent = TOOL_HINTS[tool] || '';
 
       const cur = tool === 'text' ? 'text' : tool === 'eraser' ? 'cell' : tool === 'select' ? 'default' : 'crosshair';
-      pageCanvases.forEach((entry) => {
+      pageCanvases.forEach((entry, pNum) => {
         entry.overlayCanvas.style.cursor = cur;
+        if (typeof renderImageLayerForPage === 'function') {
+          renderImageLayerForPage(pNum, entry, getPageAnnotations(state.activeDocId, pNum));
+        }
       });
       clearAllOverlays();
     }
@@ -3477,7 +3557,9 @@
       updatePageAnnotCount();
     }
 
-    // Open Doc by ID (restores last-viewed page!)
+    // Open Doc by ID (restores last-viewed page, race-safe + rollback on failure!)
+    let _openDocSeq = 0;
+    const _pdfPageTextCache = new Map();
     async function openDocById(docId) {
       const doc = state.docs.find((d) => d.id === docId);
       if (!doc) {
@@ -3485,32 +3567,21 @@
         return;
       }
 
+      const mySeq = ++_openDocSeq;
       clearTimeout(zoomRerenderTimer);
-      state.activeDocId = doc.id;
-      state.omrSection = null;
       const savedPage = Number(state.lastPages[doc.id]) || 1;
-      state.pageNum = savedPage;
-      state.undoStack = [];
-      state.redoStack = [];
-      clearPdfSearchHighlights();
-      hideSelectionPopover();
-      updateUndoRedoButtons();
-      updateHeaderMeta();
+      let loadedPdf = null;
+      let nextPageCount = 1;
+      let nextBaseW = state.baseWidth;
+      let nextBaseH = state.baseHeight;
 
       if (doc.isBlank) {
-        state.activePdf = null;
-        state.pageCount = Math.max(1, Number(doc.pageCount) || 1);
-        state.pageNum = Math.max(1, Math.min(state.pageCount, savedPage));
-        fitToWidth(false);
-        await renderCurrentPage(true);
+        nextPageCount = Math.max(1, Number(doc.pageCount) || 1);
       } else if (doc.isSample) {
-        state.activePdf = null;
-        state.pageCount = 2;
-        state.pageNum = Math.max(1, Math.min(state.pageCount, savedPage));
-        fitToWidth(false);
-        await renderCurrentPage(true);
+        nextPageCount = 2;
       } else {
         const bytes = await loadPdfBinary(doc.id);
+        if (mySeq !== _openDocSeq) return;
         if (!bytes) {
           showToast('이 파일은 현재 세션에 없습니다. PDF를 다시 열어주세요.');
           renderLibrary();
@@ -3519,23 +3590,45 @@
         try {
           const loadingTask = window.pdfjsLib.getDocument({
             data: new Uint8Array(bytes.slice(0)),
+            cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+            cMapPacked: true,
             isEvalSupported: false
           });
-          state.activePdf = await loadingTask.promise;
-          state.pageCount = state.activePdf.numPages;
-          doc.pageCount = state.pageCount;
-          state.pageNum = Math.max(1, Math.min(state.pageCount, savedPage));
-          const firstPage = await state.activePdf.getPage(1);
+          loadedPdf = await loadingTask.promise;
+          if (mySeq !== _openDocSeq) {
+            try { loadedPdf.destroy(); } catch (_) {}
+            return;
+          }
+          nextPageCount = loadedPdf.numPages;
+          const firstPage = await loadedPdf.getPage(1);
           const vp = firstPage.getViewport({ scale: 1 });
-          state.baseWidth = vp.width;
-          state.baseHeight = vp.height;
-          fitToWidth(false);
-          await renderCurrentPage(true);
+          nextBaseW = vp.width;
+          nextBaseH = vp.height;
         } catch (err) {
-          showToast('PDF를 불러오지 못했습니다.');
+          if (mySeq === _openDocSeq) showToast('PDF를 불러오지 못했습니다. (이전 문서가 유지됩니다)');
           return;
         }
       }
+
+      // Commit state only after successful load
+      state.activeDocId = doc.id;
+      state.omrSection = null;
+      state.activePdf = loadedPdf;
+      state.pageCount = nextPageCount;
+      doc.pageCount = nextPageCount;
+      state.baseWidth = nextBaseW;
+      state.baseHeight = nextBaseH;
+      state.pageNum = Math.max(1, Math.min(nextPageCount, savedPage));
+      state.undoStack = [];
+      state.redoStack = [];
+      _pdfPageTextCache.clear();
+      clearPdfSearchHighlights();
+      hideSelectionPopover();
+      updateUndoRedoButtons();
+      updateHeaderMeta();
+      fitToWidth(false);
+      await renderCurrentPage(true);
+      if (mySeq !== _openDocSeq) return;
       if (state.pageNum > 1) {
         setTimeout(() => {
           scrollToPage(state.pageNum, 'auto');
@@ -3662,7 +3755,81 @@
       const h = entry.cssH || 1123;
       layer.innerHTML = '';
       list.forEach((item) => {
-        if (item.type !== 'image' || !item.dataUrl) return;
+        // Draggable text note handle when in select tool
+        if (item.type === 'text') {
+          if (state.tool !== 'select') return;
+          const handle = document.createElement('div');
+          handle.title = '드래그해서 메모 이동 · 더블클릭 수정';
+          handle.style.position = 'absolute';
+          handle.style.left = (item.x * 100) + '%';
+          handle.style.top = (item.y * 100) + '%';
+          handle.style.width = Math.max(24, item._bw || 110) + 'px';
+          handle.style.height = Math.max(20, item._bh || 28) + 'px';
+          handle.style.pointerEvents = 'auto';
+          handle.style.cursor = 'move';
+          handle.style.borderRadius = '6px';
+          handle.style.border = '1px dashed rgba(37, 99, 235, 0.35)';
+          handle.addEventListener('mouseenter', () => { handle.style.background = 'rgba(37, 99, 235, 0.06)'; });
+          handle.addEventListener('mouseleave', () => { handle.style.background = 'transparent'; });
+          handle.addEventListener('pointerdown', (e) => {
+            if (e.button === 2) return;
+            e.stopPropagation();
+            e.preventDefault();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const origX = item.x;
+            const origY = item.y;
+            const beforeSnapshot = JSON.stringify(getPageAnnotations(state.activeDocId, pageNum));
+            const onMove = (ev) => {
+              const dx = (ev.clientX - startX) / Math.max(1, entry.cssW || w);
+              const dy = (ev.clientY - startY) / Math.max(1, entry.cssH || h);
+              item.x = Math.max(0, Math.min(0.95, origX + dx));
+              item.y = Math.max(0, Math.min(0.95, origY + dy));
+              handle.style.left = (item.x * 100) + '%';
+              handle.style.top = (item.y * 100) + '%';
+              renderAnnotationsForPage(pageNum);
+            };
+            const onUp = () => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              if (Math.abs(item.x - origX) > 0.001 || Math.abs(item.y - origY) > 0.001) {
+                state.undoStack.push({ docId: state.activeDocId, pageNum, snapshot: beforeSnapshot });
+                if (state.undoStack.length > 40) state.undoStack.shift();
+                state.redoStack = [];
+                updateUndoRedoButtons();
+                persistState();
+              }
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          });
+          handle.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            state.editingNoteId = item.id;
+            state.pendingTextPage = pageNum;
+            state.pendingTextPos = { x: item.x, y: item.y };
+            els.textNoteEditorTitle.textContent = '메모 수정';
+            els.textNoteInput.value = item.text || '';
+            const rect = entry.pdfCanvas.getBoundingClientRect();
+            els.textNoteEditor.style.left = Math.min(window.innerWidth - 270, rect.left + item.x * rect.width) + 'px';
+            els.textNoteEditor.style.top = Math.min(window.innerHeight - 160, rect.top + item.y * rect.height) + 'px';
+            els.textNoteEditor.classList.remove('hidden');
+            els.textNoteInput.focus();
+          });
+          layer.appendChild(handle);
+          return;
+        }
+        if (item.type !== 'image') return;
+        const resolvedUrl = item.dataUrl || memPastedImages.get(item.id);
+        if (!resolvedUrl) {
+          if (item.hasIdbImage) {
+            loadPastedImageBlob(item.id).then((url) => {
+              if (url) renderAnnotationsForPage(pageNum);
+            });
+          }
+          return;
+        }
+        if (!item.dataUrl) item.dataUrl = resolvedUrl;
         const wrap = document.createElement('div');
         wrap.className = 'pasted-img-wrap';
         wrap.dataset.imgId = item.id;
@@ -3693,6 +3860,7 @@
           const aspect = (item.h * h) / Math.max(1, item.w * w);
           const origW = item.w;
           const origH = item.h;
+          const beforeSnapshot = JSON.stringify(getPageAnnotations(state.activeDocId, pageNum));
           const onMove = (ev) => {
             const nw = Math.max(36, Math.min(w * (1 - item.x), startW + (ev.clientX - startX)));
             const nh = Math.min(h * (1 - item.y), nw * aspect);
@@ -3705,7 +3873,10 @@
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
             if (Math.abs(item.w - origW) > 0.001 || Math.abs(item.h - origH) > 0.001) {
-              pushUndoSnapshot(pageNum);
+              state.undoStack.push({ docId: state.activeDocId, pageNum, snapshot: beforeSnapshot });
+              if (state.undoStack.length > 40) state.undoStack.shift();
+              state.redoStack = [];
+              updateUndoRedoButtons();
               persistState();
             }
           };
@@ -3723,6 +3894,7 @@
           const startY = e.clientY;
           const origX = item.x;
           const origY = item.y;
+          const beforeSnapshot = JSON.stringify(getPageAnnotations(state.activeDocId, pageNum));
           const onMove = (ev) => {
             const dx = (ev.clientX - startX) / Math.max(1, entry.cssW || w);
             const dy = (ev.clientY - startY) / Math.max(1, entry.cssH || h);
@@ -3735,7 +3907,10 @@
             window.removeEventListener('pointermove', onMove);
             window.removeEventListener('pointerup', onUp);
             if (Math.abs(item.x - origX) > 0.001 || Math.abs(item.y - origY) > 0.001) {
-              pushUndoSnapshot(pageNum);
+              state.undoStack.push({ docId: state.activeDocId, pageNum, snapshot: beforeSnapshot });
+              if (state.undoStack.length > 40) state.undoStack.shift();
+              state.redoStack = [];
+              updateUndoRedoButtons();
               persistState();
             }
           };
@@ -3787,9 +3962,10 @@
       });
     }
 
-    function pushUndoSnapshot() {
-      const snapshot = JSON.stringify(getPageAnnotations());
-      state.undoStack.push({ docId: state.activeDocId, pageNum: state.pageNum, snapshot });
+    function pushUndoSnapshot(targetPageNum = state.pageNum) {
+      const pNum = Number(targetPageNum) || state.pageNum;
+      const snapshot = JSON.stringify(getPageAnnotations(state.activeDocId, pNum));
+      state.undoStack.push({ docId: state.activeDocId, pageNum: pNum, snapshot });
       if (state.undoStack.length > 40) state.undoStack.shift();
       state.redoStack = [];
       updateUndoRedoButtons();
@@ -4294,6 +4470,188 @@
       if (!keepTool) setTool(state.prevTool || 'pen');
     }
 
+    // Full-screen / multi-page viewport region capture (supports spreads, margins, images, ink & filters)
+    function captureViewportRect(rect) {
+      const rx = rect.left;
+      const ry = rect.top;
+      const rw = rect.width;
+      const rh = rect.height;
+      if (rw < 12 || rh < 12) {
+        showToast('캡처 영역을 조금 더 크게 드래그해 주세요.');
+        return;
+      }
+
+      const dpr = Math.min(2, Math.max(1.25, window.devicePixelRatio || 1.5));
+      const maxDim = 2800;
+      const scale = Math.min(dpr, maxDim / Math.max(rw, rh));
+      const outW = Math.max(10, Math.round(rw * scale));
+      const outH = Math.max(10, Math.round(rh * scale));
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = outW;
+      outCanvas.height = outH;
+      const octx = outCanvas.getContext('2d');
+      octx.fillStyle = state.darkMode ? '#0b1120' : '#eaedf2';
+      octx.fillRect(0, 0, outW, outH);
+
+      const filterMap = {
+        none: 'none',
+        ivory: 'sepia(0.12) saturate(1.06) brightness(0.985) contrast(0.97)',
+        dim: 'brightness(0.84) contrast(0.95)',
+        sepia: 'sepia(0.45) brightness(0.92) contrast(0.96)',
+        invert: 'invert(0.92) hue-rotate(180deg)'
+      };
+      const activePdfFilter = filterMap[state.pdfFilterMode] || 'none';
+
+      let drawnAny = false;
+      pageCanvases.forEach((entry, pNum) => {
+        const stage = entry.pdfCanvas && entry.pdfCanvas.parentElement;
+        if (!stage) return;
+        const sr = stage.getBoundingClientRect();
+        const ix1 = Math.max(rx, sr.left);
+        const iy1 = Math.max(ry, sr.top);
+        const ix2 = Math.min(rx + rw, sr.right);
+        const iy2 = Math.min(ry + rh, sr.bottom);
+        if (ix2 <= ix1 || iy2 <= iy1) return;
+
+        drawnAny = true;
+        const dx = (ix1 - rx) * scale;
+        const dy = (iy1 - ry) * scale;
+        const dw = (ix2 - ix1) * scale;
+        const dh = (iy2 - iy1) * scale;
+
+        // Draw page background & PDF canvas with active eye-comfort filter
+        const pxRatio = entry.pdfCanvas.width / Math.max(1, sr.width);
+        const pyRatio = entry.pdfCanvas.height / Math.max(1, sr.height);
+        const sx = (ix1 - sr.left) * pxRatio;
+        const sy = (iy1 - sr.top) * pyRatio;
+        const sw = (ix2 - ix1) * pxRatio;
+        const sh = (iy2 - iy1) * pyRatio;
+
+        octx.save();
+        octx.fillStyle = state.pdfFilterMode === 'ivory' ? '#fdf5e6' : '#ffffff';
+        octx.fillRect(dx, dy, dw, dh);
+        octx.filter = activePdfFilter;
+        octx.drawImage(entry.pdfCanvas, sx, sy, sw, sh, dx, dy, dw, dh);
+        octx.restore();
+
+        // Draw pasted images intersecting this crop slice
+        const pageList = getPageAnnotations(state.activeDocId, pNum);
+        const imgLayer = entry.imageLayerDiv;
+        octx.save();
+        octx.beginPath();
+        octx.rect(dx, dy, dw, dh);
+        octx.clip();
+        pageList.forEach((item) => {
+          if (item.type !== 'image' || !item.dataUrl) return;
+          const wrap = imgLayer && imgLayer.querySelector(`[data-img-id="${item.id}"]`);
+          const domImg = wrap && wrap.querySelector('img');
+          if (!domImg || !domImg.complete) return;
+          const imx = (sr.left + item.x * sr.width - rx) * scale;
+          const imy = (sr.top + item.y * sr.height - ry) * scale;
+          const imw = item.w * sr.width * scale;
+          const imh = item.h * sr.height * scale;
+          octx.drawImage(domImg, imx, imy, imw, imh);
+        });
+        octx.restore();
+
+        // Draw ink/highlighter/text annotations
+        const axRatio = entry.annotCanvas.width / Math.max(1, sr.width);
+        const ayRatio = entry.annotCanvas.height / Math.max(1, sr.height);
+        octx.drawImage(
+          entry.annotCanvas,
+          (ix1 - sr.left) * axRatio,
+          (iy1 - sr.top) * ayRatio,
+          (ix2 - ix1) * axRatio,
+          (iy2 - iy1) * ayRatio,
+          dx, dy, dw, dh
+        );
+      });
+
+      const dataUrl = outCanvas.toDataURL('image/png');
+      state.pendingShotDataUrl = dataUrl;
+      state.pendingShotDims = { w: outW, h: outH };
+      els.shotPreviewImg.src = dataUrl;
+      els.shotDimBadge.textContent = `${outW} × ${outH}px`;
+      els.shotMemoInput.value = '';
+      const ocrBox = $('shotOcrBox');
+      const ocrText = $('shotOcrText');
+      if (ocrBox) ocrBox.classList.add('hidden');
+      if (ocrText) ocrText.value = '';
+      els.screenshotModal.classList.remove('hidden');
+      setTool(state.prevTool || 'pen');
+      if (!drawnAny) showToast('PDF 바깥 영역이 캡처되었습니다.');
+    }
+
+    (function initViewportCapture() {
+      const overlay = $('viewportCaptureOverlay');
+      const rectEl = $('viewportCaptureRect');
+      const badgeEl = $('viewportCaptureBadge');
+      if (!overlay || !rectEl) return;
+      let dragging = false;
+      let sx = 0, sy = 0, ex = 0, ey = 0;
+
+      const updateRect = () => {
+        const l = Math.min(sx, ex);
+        const t = Math.min(sy, ey);
+        const w = Math.abs(ex - sx);
+        const h = Math.abs(ey - sy);
+        rectEl.style.left = l + 'px';
+        rectEl.style.top = t + 'px';
+        rectEl.style.width = w + 'px';
+        rectEl.style.height = h + 'px';
+        if (badgeEl) badgeEl.textContent = `${Math.round(w)} × ${Math.round(h)}`;
+      };
+
+      overlay.addEventListener('pointerdown', (e) => {
+        if (e.button === 2) {
+          setTool(state.prevTool || 'pen');
+          return;
+        }
+        e.preventDefault();
+        dragging = true;
+        sx = ex = e.clientX;
+        sy = ey = e.clientY;
+        rectEl.classList.remove('hidden');
+        updateRect();
+        if (overlay.setPointerCapture) {
+          try { overlay.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      overlay.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        ex = e.clientX;
+        ey = e.clientY;
+        updateRect();
+      });
+
+      const finishDrag = (e) => {
+        if (!dragging) return;
+        dragging = false;
+        ex = e.clientX;
+        ey = e.clientY;
+        rectEl.classList.add('hidden');
+        const l = Math.min(sx, ex);
+        const t = Math.min(sy, ey);
+        const w = Math.abs(ex - sx);
+        const h = Math.abs(ey - sy);
+        captureViewportRect({ left: l, top: t, width: w, height: h });
+      };
+
+      overlay.addEventListener('pointerup', finishDrag);
+      overlay.addEventListener('pointercancel', () => {
+        dragging = false;
+        rectEl.classList.add('hidden');
+      });
+      overlay.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        dragging = false;
+        rectEl.classList.add('hidden');
+        setTool(state.prevTool || 'pen');
+      });
+    })();
+
     function downloadDataUrl(dataUrl, filename) {
       const a = document.createElement('a');
       a.href = dataUrl;
@@ -4742,6 +5100,20 @@
       });
       saveOmrByKeyCache(omrByKey);
 
+      const annotationsByKey = {};
+      Object.entries(state.annotations || {}).forEach(([docId, pages]) => {
+        const d = state.docs.find((x) => x.id === docId);
+        if (!d || !pages) return;
+        const fp = `${d.year || ''}-${d.session || ''}-${d.section || ''}::${d.title || ''}::${d.size || 0}`;
+        const strippedPages = {};
+        Object.entries(pages).forEach(([pn, list]) => {
+          if (!Array.isArray(list)) return;
+          const cleanList = list.filter((it) => it && it.type !== 'image');
+          if (cleanList.length > 0) strippedPages[pn] = cleanList;
+        });
+        if (Object.keys(strippedPages).length > 0) annotationsByKey[fp] = strippedPages;
+      });
+
       return {
         type: 'eju-study-lite',
         version: 3,
@@ -4749,6 +5121,7 @@
         docs: state.docs.map(({ id, title, year, session, section, size }) => ({ id, title, year, session, section, size })),
         omr: state.omr,
         omrByKey,
+        annotationsByKey,
         scoreHistory: state.scoreHistory,
         memo: (typeof memoText !== 'undefined' && memoText) ? memoText.value : (localStorage.getItem('ejuWordMemo') || '')
       };
@@ -4797,60 +5170,104 @@
       }
     }
 
+    async function parseDriveApiError(resp) {
+      let msg = `HTTP ${resp.status}`;
+      let reason = '';
+      try {
+        const j = await resp.json();
+        if (j && j.error) {
+          if (j.error.message) msg = `HTTP ${resp.status}: ${j.error.message}`;
+          if (Array.isArray(j.error.errors) && j.error.errors[0] && j.error.errors[0].reason) {
+            reason = j.error.errors[0].reason;
+          }
+        }
+      } catch (_) {}
+      const err = new Error(msg);
+      err.status = resp.status;
+      err.reason = reason;
+      return err;
+    }
+
     async function findDriveBackupFile(token, filename) {
       const safeName = String(filename || '').replace(/'/g, "\\'");
       const q = encodeURIComponent(`name = '${safeName}' and trashed = false`);
       const resp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc`, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      if (!resp.ok) throw await parseDriveApiError(resp);
       const data = await resp.json();
       return (data.files && data.files[0]) || null;
     }
 
-    async function uploadBackupToDrive(silent = false) {
+    async function uploadBackupToDrive(silent = false, fromHeader = false) {
+      const clientId = ($('oauthClientIdInput').value || state.driveClientId || '').trim();
+      if (!clientId) {
+        if (!silent) {
+          setDriveAuthStatus('먼저 Google OAuth Client ID를 입력해 주세요.', 'error');
+          showToast('Google Drive 연동을 먼저 설정해 주세요.');
+          if (fromHeader && els.driveModal) els.driveModal.classList.remove('hidden');
+        }
+        return;
+      }
       const token = state.driveAccessToken;
       if (!token) {
-        if (!silent) ensureGoogleToken(() => uploadBackupToDrive(false));
+        if (!silent) {
+          showToast('Google 계정 로그인 창을 여는 중...');
+          ensureGoogleToken(() => uploadBackupToDrive(false, fromHeader));
+        }
         return;
       }
       const filename = $('driveBackupFilenameInput').value.trim() || state.driveBackupFilename || 'eju-study-lite.json';
       state.driveBackupFilename = filename;
       try {
-        if (!silent) setDriveAuthStatus('Google Drive에 초경량 백업 업로드 중...', 'info');
+        if (!silent) {
+          setDriveAuthStatus('Google Drive에 초경량 백업 업로드 중...', 'info');
+          showToast('Google Drive에 백업 중...');
+        }
         const payload = await buildBackupPayloadObject();
         const jsonStr = JSON.stringify(payload);
-        const existing = await findDriveBackupFile(token, filename);
-
-        let url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-        let method = 'POST';
-        const metadata = existing ? { name: filename } : { name: filename, mimeType: 'application/json' };
-        if (existing) {
-          url = `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`;
-          method = 'PATCH';
+        let existing = null;
+        try {
+          existing = await findDriveBackupFile(token, filename);
+        } catch (findErr) {
+          // If query fails with 401 or Drive API disabled, surface directly
+          if (findErr.status === 401 || findErr.status === 403) throw findErr;
         }
 
-        const boundary = 'eju_drive_boundary_' + Date.now();
-        const body =
-          `--${boundary}\r\n` +
-          `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
-          `${JSON.stringify(metadata)}\r\n` +
-          `--${boundary}\r\n` +
-          `Content-Type: application/json\r\n\r\n` +
-          `${jsonStr}\r\n` +
-          `--${boundary}--`;
+        const sendMultipart = async (targetFileId) => {
+          const url = targetFileId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${targetFileId}?uploadType=multipart`
+            : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
+          const method = targetFileId ? 'PATCH' : 'POST';
+          const metadata = targetFileId ? { name: filename } : { name: filename, mimeType: 'application/json' };
+          const boundary = 'eju_drive_boundary_' + Date.now();
+          const body =
+            `--${boundary}\r\n` +
+            `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+            `${JSON.stringify(metadata)}\r\n` +
+            `--${boundary}\r\n` +
+            `Content-Type: application/json\r\n\r\n` +
+            `${jsonStr}\r\n` +
+            `--${boundary}--`;
+          return fetch(url, {
+            method,
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': `multipart/related; boundary=${boundary}`
+            },
+            body
+          });
+        };
 
-        const resp = await fetch(url, {
-          method,
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': `multipart/related; boundary=${boundary}`
-          },
-          body
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        let resp = await sendMultipart(existing ? existing.id : null);
+        // Under drive.file scope, PATCH on a file created externally returns 403/404 -> create a fresh app-owned file
+        if (!resp.ok && existing && (resp.status === 403 || resp.status === 404)) {
+          resp = await sendMultipart(null);
+        }
+        if (!resp.ok) throw await parseDriveApiError(resp);
+
         state.driveLastBackupAt = Date.now();
-        persistState();
+        persistState(true);
         refreshDriveModalUI();
         const kb = (new Blob([jsonStr]).size / 1024).toFixed(1);
         if (!silent) {
@@ -4858,7 +5275,23 @@
           showToast(`Drive 초경량 저장 완료! (${kb} KB)`);
         }
       } catch (err) {
-        if (!silent) setDriveAuthStatus('백업 실패: 로그인 토큰이 만료되었거나 권한이 없습니다. 다시 로그인해 주세요.', 'error');
+        if (err && err.status === 401) {
+          state.driveAccessToken = null;
+          refreshDriveModalUI();
+        }
+        let userMsg = `백업 실패: ${err && err.message ? err.message : '알 수 없는 오류'}`;
+        if (err && err.status === 403 && (err.reason === 'accessNotConfigured' || String(err.message).includes('has not been used'))) {
+          userMsg = '백업 실패: Google Cloud 콘솔에서 "Google Drive API"가 켜져 있지 않습니다.';
+        } else if (err && err.status === 403) {
+          userMsg = `백업 실패 (권한 403): 다시 로그인해 Drive 권한을 체크해 주세요. (${err.reason || err.message})`;
+        } else if (err && err.status === 401) {
+          userMsg = '백업 실패: 로그인 토큰이 만료되었습니다. 다시 로그인해 주세요.';
+        }
+        if (!silent) {
+          setDriveAuthStatus(userMsg, 'error');
+          showToast(userMsg);
+          if (fromHeader && els.driveModal) els.driveModal.classList.remove('hidden');
+        }
       }
     }
 
@@ -4931,6 +5364,23 @@
           });
         });
 
+        // Restore annotations across devices by year-session-section + title/size match
+        if (data.annotationsByKey && typeof data.annotationsByKey === 'object') {
+          state.docs.forEach((doc) => {
+            const exactFp = `${doc.year || ''}-${doc.session || ''}-${doc.section || ''}::${doc.title || ''}::${doc.size || 0}`;
+            let matchedPages = data.annotationsByKey[exactFp];
+            if (!matchedPages && doc.title) {
+              const hitKey = Object.keys(data.annotationsByKey).find((k) => {
+                const parts = k.split('::');
+                return parts[1] === doc.title && (Number(parts[2]) === Number(doc.size) || !doc.size);
+              });
+              if (hitKey) matchedPages = data.annotationsByKey[hitKey];
+            }
+            if (matchedPages && !state.annotations[doc.id]) {
+              state.annotations[doc.id] = matchedPages;
+            }
+          });
+        }
         // Keep unmatched raw OMR IDs harmlessly? No, keep local state super clean.
         if (Array.isArray(data.scoreHistory)) {
           data.scoreHistory.forEach((h) => {
@@ -5004,7 +5454,7 @@
     $('driveBackupRestoreBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('omrDriveSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
     const hDriveBtn = $('headerDriveBackupBtn');
-    if (hDriveBtn) hDriveBtn.addEventListener('click', () => uploadBackupToDrive(false));
+    if (hDriveBtn) hDriveBtn.addEventListener('click', () => uploadBackupToDrive(false, true));
     $('omrDriveLoadBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('driveExportJsonBtn').addEventListener('click', () => $('exportBackupBtn').click());
     $('driveImportJsonBtn').addEventListener('click', () => $('importBackupInput').click());
@@ -5297,15 +5747,17 @@
         els.redoBtn.click();
         return;
       }
-      if (k === 'v') setTool('select');
-      else if (k === 'h') setTool('highlighter');
-      else if (k === 'u') setTool('underline');
-      else if (k === 'p') setTool('pen');
-      else if (k === 'r') setTool('box');
-      else if (k === 't') setTool('text');
-      else if (k === 'e') setTool('eraser');
-      else if (k === 's') setTool('screenshot');
-      else if (k === 'escape') {
+      const code = e.code || '';
+      const hasMod = e.ctrlKey || e.metaKey || e.altKey;
+      if (!hasMod && (k === 'v' || code === 'KeyV')) setTool('select');
+      else if (!hasMod && (k === 'h' || code === 'KeyH')) setTool('highlighter');
+      else if (!hasMod && (k === 'u' || code === 'KeyU')) setTool('underline');
+      else if (!hasMod && (k === 'p' || code === 'KeyP')) setTool('pen');
+      else if (!hasMod && (k === 'r' || code === 'KeyR')) setTool('box');
+      else if (!hasMod && (k === 't' || code === 'KeyT')) setTool('text');
+      else if (!hasMod && (k === 'e' || code === 'KeyE')) setTool('eraser');
+      else if (!hasMod && (k === 's' || code === 'KeyS')) setTool('screenshot');
+      else if (k === 'escape' || code === 'Escape') {
         if (state.tool === 'screenshot') setTool(state.prevTool || 'pen');
         hideSelectionPopover();
         closePdfSearchBar();
@@ -5616,7 +6068,7 @@
       return d;
     }
 
-    function parseBulkAnswerKey(raw) {
+    function parseBulkAnswerKey(raw, startNum = 1) {
       const result = {};
       const text = String(raw || '').trim();
       if (!text) return result;
@@ -5639,7 +6091,8 @@
       // Pattern 2: sequential digits like "3 1 4 2" or "3142" or "③①④②"
       const seq = text.match(/[1-4①②③④]/g) || [];
       seq.forEach((tok, idx) => {
-        if (idx < 100) result[idx + 1] = circMap[tok] || Number(tok);
+        const q = startNum + idx;
+        if (q <= 100) result[q] = circMap[tok] || Number(tok);
       });
       return result;
     }
@@ -5850,7 +6303,9 @@
     });
 
     $('omrApplyBulkKeyBtn').addEventListener('click', () => {
-      const parsed = parseBulkAnswerKey($('omrKeyBulkInput').value);
+      const sec = (typeof getActiveOmrSection === 'function') ? getActiveOmrSection() : ((getActiveDoc() && getActiveDoc().section) || '');
+      const startNum = sec === '청해' ? 13 : 1;
+      const parsed = parseBulkAnswerKey($('omrKeyBulkInput').value, startNum);
       const keys = Object.keys(parsed);
       if (keys.length === 0) {
         showToast('정답 숫자(1~4)를 인식하지 못했습니다.');
@@ -5884,21 +6339,35 @@
       const st = computeGradeStats(data);
       if (doc && st.totalWithKey > 0) {
         const elapsedSec = getTimerElapsedSec();
-        state.scoreHistory.push({
-          id: 'h_' + Date.now(),
-          docId: doc.id,
-          docTitle: doc.title,
-          year: doc.year,
-          session: doc.session,
-          section: doc.section,
-          correct: st.correct,
-          wrong: st.wrong,
-          blank: st.blank,
-          total: st.totalWithKey,
-          pct: st.pct,
-          elapsedSec,
-          createdAt: Date.now()
-        });
+        const curSec = (typeof getActiveOmrSection === 'function') ? getActiveOmrSection() : doc.section;
+        const last = state.scoreHistory[state.scoreHistory.length - 1];
+        const isDup = last &&
+          last.docId === doc.id &&
+          last.section === curSec &&
+          last.correct === st.correct &&
+          last.wrong === st.wrong &&
+          last.blank === st.blank &&
+          last.total === st.totalWithKey;
+        if (isDup) {
+          last.createdAt = Date.now();
+          last.elapsedSec = elapsedSec;
+        } else {
+          state.scoreHistory.push({
+            id: 'h_' + Date.now(),
+            docId: doc.id,
+            docTitle: doc.title,
+            year: doc.year,
+            session: doc.session,
+            section: curSec,
+            correct: st.correct,
+            wrong: st.wrong,
+            blank: st.blank,
+            total: st.totalWithKey,
+            pct: st.pct,
+            elapsedSec,
+            createdAt: Date.now()
+          });
+        }
       }
 
       persistState();
@@ -5982,21 +6451,49 @@
       clearPdfSearchHighlights();
     }
 
-    function runPdfSearch(query, jumpToFirst = true) {
+    let _pdfSearchSeq = 0;
+    async function runPdfSearch(query, jumpToFirst = true) {
+      const mySeq = ++_pdfSearchSeq;
       clearPdfSearchHighlights();
       const q = String(query || '').trim().toLowerCase();
       if (!q) return;
       const hits = [];
+      const seenPages = new Set();
+
       document.querySelectorAll('.text-layer').forEach((layer) => {
         const pageNum = Number(layer.dataset.page || 1);
+        let foundOnRendered = false;
         layer.querySelectorAll('span').forEach((sp) => {
           const txt = (sp.textContent || '').toLowerCase();
           if (txt.includes(q)) {
             sp.classList.add('search-hit');
             hits.push({ el: sp, pageNum });
+            foundOnRendered = true;
           }
         });
+        if (foundOnRendered || layer.querySelectorAll('span').length > 0) seenPages.add(pageNum);
       });
+
+      // Also search unrendered PDF pages using pdf.js getTextContent()
+      if (state.activePdf && state.pageCount > 0) {
+        for (let p = 1; p <= state.pageCount; p++) {
+          if (mySeq !== _pdfSearchSeq) return;
+          if (seenPages.has(p)) continue;
+          try {
+            let txt = _pdfPageTextCache.get(p);
+            if (typeof txt !== 'string') {
+              const pg = await state.activePdf.getPage(p);
+              const tc = await pg.getTextContent();
+              txt = tc.items.map((it) => it.str || '').join(' ').toLowerCase();
+              _pdfPageTextCache.set(p, txt);
+            }
+            if (txt.includes(q)) hits.push({ el: null, pageNum: p });
+          } catch (_) {}
+        }
+      }
+
+      if (mySeq !== _pdfSearchSeq) return;
+      hits.sort((a, b) => a.pageNum - b.pageNum);
       state.searchMatches = hits;
       if (hits.length === 0) {
         els.pdfSearchCount.textContent = '0 / 0';
@@ -6016,15 +6513,19 @@
         els.pdfSearchCount.textContent = '0 / 0';
         return;
       }
-      hits.forEach((h) => h.el.classList.remove('search-hit-active'));
+      hits.forEach((h) => { if (h.el) h.el.classList.remove('search-hit-active'); });
       const active = hits[state.searchActiveIdx];
       if (active) {
-        active.el.classList.add('search-hit-active');
         els.pdfSearchCount.textContent = `${state.searchActiveIdx + 1} / ${hits.length}`;
         state.pageNum = active.pageNum;
         els.pageNumInput.value = String(active.pageNum);
         updatePageAnnotCount();
-        active.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (active.el) {
+          active.el.classList.add('search-hit-active');
+          active.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          scrollToPage(active.pageNum, 'smooth');
+        }
       }
     }
 
@@ -6387,7 +6888,10 @@
         pushUndoSnapshot(pageNum);
         const arr = getPageAnnotations(state.activeDocId, pageNum);
         const idx = arr.findIndex((a) => a.id === id);
-        if (idx >= 0) arr.splice(idx, 1);
+        if (idx >= 0) {
+          deletePastedImageBlob(id);
+          arr.splice(idx, 1);
+        }
         hideImgContextMenu();
         persistState();
         renderAnnotationsForPage(pageNum);
@@ -6523,8 +7027,27 @@
       if (cb) cb.click();
     });
 
-    const APP_VERSION = '1.1.1';
+    const APP_VERSION = '1.1.3';
     const APP_CHANGELOG = [
+      {
+        version: '1.1.3',
+        date: '2026-12-28',
+        items: [
+          'Drive 자동 업로드 무한 루프 수정 · els.driveModal 누락 수정 · 백업 시 기기 간 필기 매칭 보강',
+          '붙여넣은 이미지 IndexedDB 이전 및 저장 한도 초과 경고 추가 · PDF 저장 실패 알림 추가',
+          '문서 열기 경쟁상태 방지 · 일본어 PDF cMapUrl 적용 · 전체 페이지 검색 · 청해 일괄 입력(13번~)',
+          '이미지·메모 이동/크기조절 Undo 정상화 · 선택 도구에서 메모 드래그 이동 · 한글 IME 단축키 수정'
+        ]
+      },
+      {
+        version: '1.1.2',
+        date: '2026-12-28',
+        items: [
+          '더보기(⋯) 메뉴가 단어장 위로 열리도록 z-index 보정 및 아이보리 필터 버튼 줄바꿈 방지',
+          '화면 전체 드래그 캡처 지원(2페이지 양면·여백·사진·필기·눈 보호 필터 통합)',
+          '상단 백업 버튼 즉시 토스트·오류 안내 추가 및 Drive 403/401 예외 자동 처리'
+        ]
+      },
       {
         version: '1.1.1',
         date: '2026-12-28',
@@ -6547,21 +7070,6 @@
           'Edge 스타일 표지(1p) 별도 표시 버튼 추가 — [1], [2·3], [26·27] 쌍 정렬 지원',
           '라이트 모드 편안한 아이보리 배경(#FDF5E6/#FAF0E6) 적용 및 다크모드 글자색 대비 보강',
           '캡처 안내 배너 플로팅화로 화면 흔들림 제거 · 캡처 창에서 Ctrl+C 즉시 복사 지원'
-        ]
-      },
-      {
-        version: '1.0.8',
-        date: '2026-12-28',
-        items: [
-          '영역 캡처 창에 지연 로딩 일본어 OCR(일본어 글자 읽기) 추가 — 스캔본 PDF에서 텍스트 추출',
-          '추출된 텍스트 바로 복사 · 오른쪽 단어장 원클릭 추가 지원 (평소 로딩 렉 없음)'
-        ]
-      },
-      {
-        version: '1.0.7',
-        date: '2026-12-28',
-        items: [
-          '사이드바 · OMR · 단어장을 오버레이 드로어로 전환해 열거나 닫아도 PDF가 항상 화면 정중앙에 고정'
         ]
       }
     ].slice(0, 5);
