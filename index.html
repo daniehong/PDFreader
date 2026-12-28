@@ -2534,6 +2534,26 @@
     let renderedDocId = null;
     let renderedScale = null;
     let zoomRerenderTimer = null;
+    let pageObserver = null;
+    const activeRenderTasks = new Map(); // pageNum -> { cancel() }
+
+    function disconnectPageObserver() {
+      if (pageObserver) {
+        pageObserver.disconnect();
+        pageObserver = null;
+      }
+      activeRenderTasks.forEach((task) => {
+        try { if (task && task.cancel) task.cancel(); } catch (e) {}
+      });
+      activeRenderTasks.clear();
+    }
+
+    function isPageNearViewport(entry, marginPx = 700) {
+      if (!entry || !entry.stage) return false;
+      const vpRect = els.viewport.getBoundingClientRect();
+      const stRect = entry.stage.getBoundingClientRect();
+      return stRect.bottom >= vpRect.top - marginPx && stRect.top <= vpRect.bottom + marginPx;
+    }
 
     function computeRowGroups() {
       const rows = [];
@@ -2551,12 +2571,165 @@
       return rows;
     }
 
-    // Immediate CSS preview resize, followed by debounced crisp re-render!
+    function syncEntryCanvasSizes(entry, cssW, cssH, dpr) {
+      entry.cssW = cssW;
+      entry.cssH = cssH;
+      entry.stage.style.width = cssW + 'px';
+      entry.stage.style.height = cssH + 'px';
+      entry.pdfCanvas.style.width = cssW + 'px';
+      entry.pdfCanvas.style.height = cssH + 'px';
+      entry.annotCanvas.style.width = cssW + 'px';
+      entry.annotCanvas.style.height = cssH + 'px';
+      entry.overlayCanvas.style.width = cssW + 'px';
+      entry.overlayCanvas.style.height = cssH + 'px';
+      if (entry.textLayerDiv) {
+        entry.textLayerDiv.style.width = cssW + 'px';
+        entry.textLayerDiv.style.height = cssH + 'px';
+        entry.textLayerDiv.style.setProperty('--scale-factor', String(state.scale));
+      }
+    }
+
+    // Renders a single page in-place (atomic offscreen swap = ZERO white flash on zoom!)
+    async function renderSinglePageInPlace(p, targetScale, mySession) {
+      const doc = getActiveDoc();
+      const entry = pageCanvases.get(p);
+      if (!doc || !entry || mySession !== renderSessionId) return;
+      if (entry._renderedScale === targetScale && entry._renderedDocId === doc.id) return;
+
+      // Cancel any in-flight PDF.js task on this same page
+      const prevTask = activeRenderTasks.get(p);
+      if (prevTask) {
+        try { prevTask.cancel(); } catch (e) {}
+        activeRenderTasks.delete(p);
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      if (doc.isSample) {
+        const cssW = Math.round(794 * targetScale);
+        const cssH = Math.round(1123 * targetScale);
+        entry.baseW = 794;
+        entry.baseH = 1123;
+        entry.pdfCanvas.width = Math.round(cssW * dpr);
+        entry.pdfCanvas.height = Math.round(cssH * dpr);
+        entry.annotCanvas.width = Math.round(cssW * dpr);
+        entry.annotCanvas.height = Math.round(cssH * dpr);
+        entry.overlayCanvas.width = Math.round(cssW * dpr);
+        entry.overlayCanvas.height = Math.round(cssH * dpr);
+        entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        entry.annotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        entry.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        syncEntryCanvasSizes(entry, cssW, cssH, dpr);
+        renderSamplePageInto(entry.pdfCtx, p, targetScale * dpr);
+        renderSampleTextLayerInto(entry.textLayerDiv, p, targetScale);
+        renderAnnotationsForPage(p);
+        entry._renderedScale = targetScale;
+        entry._renderedDocId = doc.id;
+        return;
+      }
+
+      if (!state.activePdf) return;
+      let page;
+      try {
+        page = await state.activePdf.getPage(p);
+      } catch (e) {
+        return;
+      }
+      if (mySession !== renderSessionId || !pageCanvases.has(p)) return;
+
+      const baseVp = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: targetScale });
+      const cssW = Math.round(vp.width);
+      const cssH = Math.round(vp.height);
+      entry.baseW = baseVp.width;
+      entry.baseH = baseVp.height;
+
+      // Render PDF page to offscreen canvas first so visible page never flashes blank!
+      const off = document.createElement('canvas');
+      off.width = Math.max(1, Math.round(cssW * dpr));
+      off.height = Math.max(1, Math.round(cssH * dpr));
+      const offCtx = off.getContext('2d');
+      offCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      offCtx.fillStyle = '#ffffff';
+      offCtx.fillRect(0, 0, cssW, cssH);
+
+      const renderTask = page.render({ canvasContext: offCtx, viewport: vp });
+      activeRenderTasks.set(p, renderTask);
+      try {
+        await renderTask.promise;
+      } catch (e) {
+        activeRenderTasks.delete(p);
+        return;
+      }
+      activeRenderTasks.delete(p);
+      if (mySession !== renderSessionId || state.scale !== targetScale) return;
+
+      // Atomic swap onto visible canvas
+      entry.pdfCanvas.width = off.width;
+      entry.pdfCanvas.height = off.height;
+      entry.pdfCtx.setTransform(1, 0, 0, 1, 0, 0);
+      entry.pdfCtx.drawImage(off, 0, 0);
+      entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Resize annotation & overlay canvases only when scale changed
+      if (entry.annotCanvas.width !== off.width || entry.annotCanvas.height !== off.height) {
+        entry.annotCanvas.width = off.width;
+        entry.annotCanvas.height = off.height;
+        entry.overlayCanvas.width = off.width;
+        entry.overlayCanvas.height = off.height;
+        entry.annotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        entry.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      syncEntryCanvasSizes(entry, cssW, cssH, dpr);
+      entry._renderedScale = targetScale;
+      entry._renderedDocId = doc.id;
+
+      renderAnnotationsForPage(p);
+      renderPdfTextLayer(page, vp, entry.textLayerDiv);
+    }
+
+    function rerenderVisiblePagesInPlace() {
+      const targetScale = state.scale;
+      renderedScale = targetScale;
+      const mySession = renderSessionId;
+      pageCanvases.forEach((entry, p) => {
+        if (isPageNearViewport(entry, 700)) {
+          renderSinglePageInPlace(p, targetScale, mySession);
+        }
+      });
+    }
+
+    function setupPageObserver(mySession) {
+      if (pageObserver) pageObserver.disconnect();
+      if (typeof IntersectionObserver !== 'function') {
+        rerenderVisiblePagesInPlace();
+        return;
+      }
+      pageObserver = new IntersectionObserver((entries) => {
+        if (mySession !== renderSessionId) return;
+        entries.forEach((io) => {
+          if (!io.isIntersecting) return;
+          const p = Number(io.target.dataset.pageNum);
+          if (p) renderSinglePageInPlace(p, state.scale, mySession);
+        });
+      }, {
+        root: els.viewport,
+        rootMargin: '700px 0px',
+        threshold: 0.01
+      });
+      pageCanvases.forEach((entry) => {
+        if (entry && entry.stage) pageObserver.observe(entry.stage);
+      });
+    }
+
+    // Immediate CSS preview resize, followed by debounced in-place crisp re-render (ZERO reload / ZERO blank flash!)
     function applyDisplayScaleToCachedPages(scheduleCrisp = true) {
       els.zoomLabel.textContent = Math.round(state.scale * 100) + '%';
       pageCanvases.forEach((entry) => {
         const w = Math.round((entry.baseW || state.baseWidth || 794) * state.scale);
         const h = Math.round((entry.baseH || state.baseHeight || 1123) * state.scale);
+        entry.cssW = w;
+        entry.cssH = h;
         entry.stage.style.width = w + 'px';
         entry.stage.style.height = h + 'px';
         entry.pdfCanvas.style.width = w + 'px';
@@ -2575,15 +2748,12 @@
         clearTimeout(zoomRerenderTimer);
         zoomRerenderTimer = setTimeout(() => {
           if (renderedScale !== state.scale) {
-            const keepScrollRatioY = els.viewport.scrollHeight > 0 ? els.viewport.scrollTop / els.viewport.scrollHeight : 0;
-            const keepScrollRatioX = els.viewport.scrollWidth > 0 ? els.viewport.scrollLeft / els.viewport.scrollWidth : 0;
-            renderCurrentPage(true).then(() => {
-              els.viewport.scrollTop = keepScrollRatioY * els.viewport.scrollHeight;
-              els.viewport.scrollLeft = keepScrollRatioX * els.viewport.scrollWidth;
-              if (els.pdfSearchInput.value.trim()) runPdfSearch(els.pdfSearchInput.value.trim(), false);
-            });
+            rerenderVisiblePagesInPlace();
+            if (els.pdfSearchInput.value.trim()) {
+              setTimeout(() => runPdfSearch(els.pdfSearchInput.value.trim(), false), 150);
+            }
           }
-        }, 220);
+        }, 160);
       }
     }
 
@@ -2611,16 +2781,18 @@
       updatePageAnnotCount();
     }
 
+    // Build lightweight placeholder cards immediately, lazy-render ONLY visible pages!
     async function renderCurrentPage(forceRebuild = false) {
       const doc = getActiveDoc();
       if (!doc) return;
 
-      if (!forceRebuild && renderedDocId === doc.id && pageCanvases.size === state.pageCount && renderedScale === state.scale) {
+      if (!forceRebuild && renderedDocId === doc.id && pageCanvases.size === state.pageCount) {
         relayoutPages();
         return;
       }
 
       const mySession = ++renderSessionId;
+      disconnectPageObserver();
       renderedDocId = doc.id;
       renderedScale = state.scale;
 
@@ -2635,51 +2807,41 @@
       pageCanvases.clear();
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rows = computeRowGroups();
+      const baseW = doc.isSample ? 794 : (state.baseWidth || 794);
+      const baseH = doc.isSample ? 1123 : (state.baseHeight || 1123);
+      const cssW = Math.round(baseW * state.scale);
+      const cssH = Math.round(baseH * state.scale);
 
+      const rows = computeRowGroups();
+      const frag = document.createDocumentFragment();
       for (const rowPages of rows) {
-        if (mySession !== renderSessionId) return;
         const rowEl = document.createElement('div');
         rowEl.className = state.viewMode === 'spread' ? 'spread-row' : 'flex justify-center w-full';
-        pagesContainer.appendChild(rowEl);
-
         for (const p of rowPages) {
-          if (mySession !== renderSessionId) return;
-          if (doc.isSample) {
-            state.baseWidth = 794;
-            state.baseHeight = 1123;
-            const cssW = Math.round(794 * state.scale);
-            const cssH = Math.round(1123 * state.scale);
-            const entry = createPageCard(p, cssW, cssH, dpr);
-            entry.baseW = 794;
-            entry.baseH = 1123;
-            rowEl.appendChild(entry.stage);
-            entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            renderSamplePageInto(entry.pdfCtx, p, state.scale * dpr);
-            renderSampleTextLayerInto(entry.textLayerDiv, p, state.scale);
-            renderAnnotationsForPage(p);
-          } else if (state.activePdf) {
-            const page = await state.activePdf.getPage(p);
-            if (mySession !== renderSessionId) return;
-            const baseVp = page.getViewport({ scale: 1 });
-            const vp = page.getViewport({ scale: state.scale });
-            const cssW = Math.round(vp.width);
-            const cssH = Math.round(vp.height);
-            const entry = createPageCard(p, cssW, cssH, dpr);
-            entry.baseW = baseVp.width;
-            entry.baseH = baseVp.height;
-            rowEl.appendChild(entry.stage);
-            entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-            entry.pdfCtx.fillStyle = '#ffffff';
-            entry.pdfCtx.fillRect(0, 0, cssW, cssH);
-            try {
-              await page.render({ canvasContext: entry.pdfCtx, viewport: vp }).promise;
-            } catch (e) {}
-            if (mySession !== renderSessionId) return;
-            renderPdfTextLayer(page, vp, entry.textLayerDiv);
-            renderAnnotationsForPage(p);
-          }
+          const entry = createPageCard(p, cssW, cssH, dpr);
+          entry.stage.dataset.pageNum = String(p);
+          entry.baseW = baseW;
+          entry.baseH = baseH;
+          entry._renderedScale = null;
+          entry._renderedDocId = null;
+          // Fill crisp white paper background so placeholders never look broken
+          entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          entry.pdfCtx.fillStyle = '#ffffff';
+          entry.pdfCtx.fillRect(0, 0, cssW, cssH);
+          rowEl.appendChild(entry.stage);
         }
+        frag.appendChild(rowEl);
+      }
+      pagesContainer.appendChild(frag);
+
+      // Immediately render current target page (+ adjacent page), then let IntersectionObserver lazy-load on scroll
+      setupPageObserver(mySession);
+      const initialPages = [state.pageNum];
+      if (state.pageNum > 1) initialPages.push(state.pageNum - 1);
+      if (state.pageNum < state.pageCount) initialPages.push(state.pageNum + 1);
+      for (const p of initialPages) {
+        if (mySession !== renderSessionId) return;
+        await renderSinglePageInPlace(p, state.scale, mySession);
       }
       updatePageAnnotCount();
     }
