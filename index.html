@@ -1161,8 +1161,8 @@
           <div class="w-px h-4 bg-slate-200 mx-0.5 hide-sm"></div>
 
           <div class="flex items-center gap-1 shrink-0" id="colorPalette"></div>
-          <input id="strokeSizeInput" type="range" min="1" max="24" value="3" class="w-14 accent-blue-600 cursor-pointer ml-1" title="굵기 조절" />
-          <span id="strokeSizeLabel" class="text-[11px] font-medium text-slate-500 w-4 text-right">3</span>
+          <input id="strokeSizeInput" type="range" min="1" max="24" value="2" class="w-14 accent-blue-600 cursor-pointer ml-1" title="굵기 조절" />
+          <span id="strokeSizeLabel" class="text-[11px] font-medium text-slate-500 w-4 text-right">2</span>
         </div>
 
         <!-- Right: Undo/Redo + Page Nav + 1장/2장/좌우 + Zoom -->
@@ -1285,7 +1285,7 @@
         <div class="flex items-center gap-2.5 min-w-0 truncate">
           <span id="statusToolText">펜 모드 · 한자 후리가나나 풀이 표시를 자유롭게 쓰세요</span>
           <span class="hide-sm text-slate-300">|</span>
-          <span class="hide-sm truncate">단축키: <kbd class="px-1 bg-slate-100 border rounded">Q</kbd> 펜 <kbd class="px-1 bg-slate-100 border rounded">H</kbd> 형광펜 <kbd class="px-1 bg-slate-100 border rounded">U</kbd> 밑줄 <kbd class="px-1 bg-slate-100 border rounded">R</kbd> 박스 <kbd class="px-1 bg-slate-100 border rounded">T</kbd> 메모 <kbd class="px-1 bg-slate-100 border rounded">V</kbd> 선택·복사 <kbd class="px-1 bg-slate-100 border rounded">E</kbd> 지우개 <kbd class="px-1 bg-slate-100 border rounded">S</kbd> 캡처 · <kbd class="px-1 bg-slate-100 border rounded">Space+드래그</kbd> 이동 · <kbd class="px-1 bg-slate-100 border rounded">Ctrl+휠</kbd> 줌 · <kbd class="px-1 bg-slate-100 border rounded">Ctrl+F</kbd> 검색</span>
+          <span class="hide-sm truncate">단축키: <kbd class="px-1 bg-slate-100 border rounded">P</kbd> 펜 <kbd class="px-1 bg-slate-100 border rounded">H</kbd> 형광펜 <kbd class="px-1 bg-slate-100 border rounded">U</kbd> 밑줄 <kbd class="px-1 bg-slate-100 border rounded">R</kbd> 박스 <kbd class="px-1 bg-slate-100 border rounded">T</kbd> 메모 <kbd class="px-1 bg-slate-100 border rounded">V</kbd> 선택·복사 <kbd class="px-1 bg-slate-100 border rounded">E</kbd> 지우개 <kbd class="px-1 bg-slate-100 border rounded">S</kbd> 캡처 · <kbd class="px-1 bg-slate-100 border rounded">Space+드래그</kbd> 이동 · <kbd class="px-1 bg-slate-100 border rounded">Ctrl+휠</kbd> 줌 · <kbd class="px-1 bg-slate-100 border rounded">Ctrl+F</kbd> 검색</span>
         </div>
         <span id="pageAnnotCountText" class="shrink-0">이 페이지 주석 0개</span>
       </footer>
@@ -1997,11 +1997,11 @@
       tool: 'pen',
       prevTool: 'pen',
       color: '#ef4444',
-      strokeSize: 3,
+      strokeSize: 2,
       toolSizes: {
         highlighter: 16,
         underline: 3,
-        pen: 3,
+        pen: 2,
         box: 3,
         eraser: 20,
         text: 14,
@@ -3652,13 +3652,21 @@
       updatePageAnnotCount();
     }
 
-    // Open Doc by ID (restores last-viewed page, race-safe + rollback on failure!)
+    // Open Doc by ID (keeps loaded PDFs cached in memory, race-safe + rollback on failure!)
     let _openDocSeq = 0;
     const _pdfPageTextCache = new Map();
+    const _loadedPdfCache = new Map();
     async function openDocById(docId) {
       const doc = state.docs.find((d) => d.id === docId);
       if (!doc) {
         if (state.docs.length === 0) renderEmptyViewerState();
+        return;
+      }
+
+      // 이미 열려 있는 PDF면 재로딩하지 않고 그대로 유지
+      if (state.activeDocId === doc.id && (doc.isBlank || doc.isSample || state.activePdf)) {
+        renderLibrary();
+        if (window.innerWidth <= 900) els.sidebar.classList.add('hidden');
         return;
       }
 
@@ -3674,6 +3682,12 @@
         nextPageCount = Math.max(1, Number(doc.pageCount) || 1);
       } else if (doc.isSample) {
         nextPageCount = 2;
+      } else if (_loadedPdfCache.has(doc.id)) {
+        const cached = _loadedPdfCache.get(doc.id);
+        loadedPdf = cached.pdf;
+        nextPageCount = cached.pageCount;
+        nextBaseW = cached.baseWidth;
+        nextBaseH = cached.baseHeight;
       } else {
         const bytes = await loadPdfBinary(doc.id);
         if (mySeq !== _openDocSeq) return;
@@ -3699,6 +3713,7 @@
           const vp = firstPage.getViewport({ scale: 1 });
           nextBaseW = vp.width;
           nextBaseH = vp.height;
+          _loadedPdfCache.set(doc.id, { pdf: loadedPdf, pageCount: nextPageCount, baseWidth: nextBaseW, baseHeight: nextBaseH });
         } catch (err) {
           if (mySeq === _openDocSeq) showToast('PDF를 불러오지 못했습니다. (이전 문서가 유지됩니다)');
           return;
@@ -6227,10 +6242,12 @@
         return;
       }
 
-      if (e.code === 'Space' && !e.repeat) {
+      if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
-        state.spacePanHeld = true;
-        els.viewport.classList.add('space-pan-ready');
+        if (!e.repeat) {
+          state.spacePanHeld = true;
+          els.viewport.classList.add('space-pan-ready');
+        }
         return;
       }
 
@@ -6251,7 +6268,7 @@
       if (!hasMod && (k === 'v' || code === 'KeyV')) setTool('select');
       else if (!hasMod && (k === 'h' || code === 'KeyH')) setTool('highlighter');
       else if (!hasMod && (k === 'u' || code === 'KeyU')) setTool('underline');
-      else if (!hasMod && (k === 'p' || code === 'KeyP')) setTool('pen');
+      else if (!hasMod && (k === 'q' || code === 'KeyQ')) setTool('pen');
       else if (!hasMod && (k === 'r' || code === 'KeyR')) setTool('box');
       else if (!hasMod && (k === 't' || code === 'KeyT')) setTool('text');
       else if (!hasMod && (k === 'e' || code === 'KeyE')) setTool('eraser');
