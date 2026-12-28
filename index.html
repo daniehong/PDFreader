@@ -154,6 +154,17 @@
     #viewport.tool-select .text-layer {
       pointer-events: auto;
     }
+    #viewport:not(.tool-select),
+    #viewport:not(.tool-select) .text-layer {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+    #viewport.tool-eraser,
+    #viewport.tool-eraser .overlay-canvas,
+    #viewport.tool-eraser .text-layer {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
     #viewport.space-pan-ready {
       cursor: grab !important;
     }
@@ -500,6 +511,7 @@
       </button>
 
       <!-- OMR / Auto-Grader Panel Toggle -->
+      <button id="toggleMemoBtn" class="tool-btn border border-amber-200 h-8 px-2.5 rounded-lg">단어장</button>
       <button id="toggleOmrBtn" class="tool-btn border border-emerald-200 bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100 h-8 px-3 rounded-lg" title="OMR 답안지 · 정답 체크 · 자동 채점">
         <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
         <span>OMR·채점</span>
@@ -535,7 +547,7 @@
           </div>
           <button id="driveSyncBtn" class="w-full px-3 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 cursor-pointer">
             <i data-lucide="cloud" class="w-3.5 h-3.5 text-sky-600"></i>
-            <span>구글 드라이브 연동</span>
+            <span>Google Drive 연동 (초경량)</span>
           </button>
           <button id="exportPagePngBtn" class="w-full px-3 py-2 flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 cursor-pointer">
             <i data-lucide="download" class="w-3.5 h-3.5 text-blue-600"></i>
@@ -844,6 +856,16 @@
           </button>
           <button id="omrResetUserBtn" class="h-8 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-[11px] font-medium text-slate-600 cursor-pointer" title="내 답안만 초기화">초기화</button>
         </div>
+        <div class="grid grid-cols-2 gap-1.5 pt-0.5">
+          <button type="button" id="omrDriveLoadBtn" class="h-7 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer" title="Google Drive에서 연도별 정답·메모 가져오기">
+            <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+            <span>정답·메모 가져오기</span>
+          </button>
+          <button type="button" id="omrDriveSaveBtn" class="h-7 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer" title="Google Drive에 정답·오답·단어장만 가볍게 저장">
+            <i data-lucide="cloud-upload" class="w-3.5 h-3.5 text-sky-600"></i>
+            <span>Drive 저장</span>
+          </button>
+        </div>
       </div>
 
       <!-- Grading Summary Card (visible after grading) -->
@@ -880,6 +902,17 @@
 
       <!-- Question Rows -->
       <div id="omrList" class="flex-1 overflow-y-auto sidebar-scroll p-2.5 space-y-1.5"></div>
+    </aside>
+
+    <aside id="memoPanel" class="w-[210px] shrink-0 bg-white border-l border-slate-200 flex flex-col min-h-0 p-2 gap-2">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-slate-800">모르는 단어</span>
+        <button id="closeMemoBtn" class="tool-btn h-6 px-2" title="닫기">✕</button>
+      </div>
+      <textarea id="memoText" class="jp-text flex-1 min-h-0 w-full resize-none rounded-lg border border-slate-200 p-2 text-xs leading-relaxed" placeholder="단어를 붙여넣거나 직접 적어 두세요"></textarea>
+      <button id="studySaveBtn" class="h-8 rounded-lg bg-blue-600 text-white text-xs font-semibold cursor-pointer">채점·단어 저장</button>
+      <button id="studyLoadBtn" class="h-8 rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">불러오기</button>
+      <input id="studyFileInput" type="file" accept=".json,application/json" class="hidden" />
     </aside>
   </div>
 
@@ -1097,10 +1130,10 @@
           <div class="w-12 h-12 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center mx-auto border border-sky-100">
             <i data-lucide="cloud" class="w-6 h-6"></i>
           </div>
-          <h2 class="text-base font-extrabold text-slate-900">Google Drive 클라우드 백업</h2>
+          <h2 class="text-base font-extrabold text-slate-900">Google Drive 초경량 동기화</h2>
           <p class="text-[11px] text-slate-500 leading-relaxed">
-            Google Cloud OAuth 클라이언트 ID를 등록하고 Google 로그인을 하면<br/>
-            내 Drive에서 PDF를 불러오고 필기·채점 기록이 자동 저장됩니다.
+            PDF·이미지·필기는 제외하고 <b>내 답안 · 오답 체크 · 정답지 · 단어 메모</b>만<br/>
+            수 KB JSON으로 저장합니다. 연도·회차·영역으로 자동 매칭됩니다.
           </p>
         </div>
 
@@ -1118,9 +1151,9 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-xs">
             <label class="font-semibold text-slate-600" for="driveBackupFilenameInput">Drive 기본 파일명</label>
-            <span class="text-[11px] font-medium text-blue-600">eju-study-backup.json</span>
+            <span class="text-[11px] font-medium text-blue-600">eju-study-lite.json</span>
           </div>
-          <input id="driveBackupFilenameInput" type="text" value="eju-study-backup.json" class="w-full h-10 px-3.5 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-blue-400 font-mono" />
+          <input id="driveBackupFilenameInput" type="text" value="eju-study-lite.json" class="w-full h-10 px-3.5 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:outline-none focus:border-blue-400 font-mono" />
         </div>
 
         <!-- Last Backup Status Row -->
@@ -1153,13 +1186,9 @@
           <button type="button" id="driveBackupRestoreBtn" class="h-10 rounded-xl bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold border border-slate-200 cursor-pointer">복원 (불러오기)</button>
         </div>
 
-        <!-- Load PDFs from Google Drive -->
-        <button type="button" id="driveBrowsePdfsBtn" class="w-full h-10 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold cursor-pointer flex items-center justify-center gap-1.5">
-          <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
-          <span>내 Drive에서 EJU PDF 불러오기</span>
-        </button>
-
-        <div id="driveFolderFileList" class="hidden max-h-44 overflow-y-auto sidebar-scroll space-y-1.5 p-2 rounded-xl bg-slate-50 border border-slate-200"></div>
+        <div class="rounded-xl bg-sky-50/70 border border-sky-100 px-3 py-2 text-[10px] text-sky-900 leading-relaxed">
+          <b>초경량 모드 안내:</b> 앱이 만든 <code>eju-study-lite.json</code> 파일만 읽고/쓰는 최소 권한(<code>drive.file</code>)을 사용합니다. PDF 원본은 브라우저에서 바로 열어 쓰고 <b>정답·메모 가져오기</b>를 누르세요.
+        </div>
 
         <!-- Local JSON Backup Row -->
         <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
@@ -1248,6 +1277,7 @@
 
   <!-- Floating Text Selection Popover (Copy / Dictionary Search) -->
   <div id="selectionPopover" class="selection-popover hidden">
+    <button type="button" id="selMemoBtn">단어장에 추가</button>
     <button type="button" id="selCopyBtn" title="선택 텍스트 복사">복사</button>
     <span class="text-slate-600">|</span>
     <a id="selNaverDictLink" href="#" target="_blank" rel="noopener">네이버 사전</a>
@@ -1280,10 +1310,37 @@
 
     // 연도별 미리 등록된 정답지 슬롯 (정답지 보내주시면 여기에 연도/회차/영역별로 자동 추가됩니다)
     const PRELOADED_ANSWER_KEYS = {
-      '2026-제1회-독해': {
-        label: '2026년 제1회 독해 (샘플)',
-        keys: { 1: 3 }
-      }
+      '2026-제1회-독해': { label: '2026년 제1회 독해 (샘플)', count: 5, keys: { 1: 3 } },
+      '2016-제1회-독해': { label: '2016년 제1회 독해 (파일명 기준 2016 제1회 (이미지 상단 제목 잘림))', count: 25, keys: { 1: 3, 2: 4, 3: 1, 4: 2, 5: 4, 6: 1, 7: 3, 8: 3, 9: 3, 10: 1, 11: 3, 12: 1, 13: 4, 14: 3, 15: 4, 16: 2, 17: 2, 18: 1, 19: 4, 20: 2, 21: 4, 22: 2, 23: 3, 24: 4, 25: 2 } },
+      '2016-제1회-청독해': { label: '2016년 제1회 청독해 (파일명 기준 2016 제1회 (이미지 상단 제목 잘림))', count: 12, keys: { 1: 2, 2: 3, 3: 1, 4: 2, 5: 2, 6: 1, 7: 2, 8: 3, 9: 1, 10: 4, 11: 4, 12: 2 } },
+      '2016-제1회-청해': { label: '2016년 제1회 청해 (파일명 기준 2016 제1회 (이미지 상단 제목 잘림))', count: 27, keys: { 13: 2, 14: 1, 15: 3, 16: 4, 17: 2, 18: 4, 19: 4, 20: 1, 21: 4, 22: 1, 23: 1, 24: 2, 25: 3, 26: 1, 27: 3 } },
+      '2017-제1회-독해': { label: '2017년 제1회 독해', count: 25, keys: { 1: 1, 2: 1, 3: 2, 4: 4, 5: 2, 6: 1, 7: 4, 8: 3, 9: 1, 10: 1, 11: 1, 12: 3, 13: 4, 14: 2, 15: 2, 16: 3, 17: 4, 18: 3, 19: 2, 20: 3, 21: 4, 22: 3, 23: 4, 24: 2, 25: 1 } },
+      '2017-제1회-청독해': { label: '2017년 제1회 청독해', count: 12, keys: { 1: 2, 2: 2, 3: 1, 4: 4, 5: 3, 6: 4, 7: 3, 8: 1, 9: 2, 10: 4, 11: 1, 12: 3 } },
+      '2017-제1회-청해': { label: '2017년 제1회 청해', count: 27, keys: { 13: 2, 14: 3, 15: 3, 16: 4, 17: 1, 18: 3, 19: 4, 20: 4, 21: 2, 22: 1, 23: 2, 24: 2, 25: 3, 26: 1, 27: 4 } },
+      '2017-제2회-독해': { label: '2017년 제2회 독해', count: 25, keys: { 1: 1, 2: 2, 3: 1, 4: 4, 5: 3, 6: 2, 7: 1, 8: 4, 9: 4, 10: 2, 11: 2, 12: 3, 13: 1, 14: 4, 15: 1, 16: 4, 17: 4, 18: 3, 19: 2, 20: 3, 21: 1, 22: 3, 23: 2, 24: 3, 25: 1 } },
+      '2017-제2회-청독해': { label: '2017년 제2회 청독해', count: 12, keys: { 1: 2, 2: 4, 3: 4, 4: 2, 5: 3, 6: 1, 7: 2, 8: 2, 9: 3, 10: 2, 11: 1, 12: 1 } },
+      '2017-제2회-청해': { label: '2017년 제2회 청해', count: 27, keys: { 13: 3, 14: 4, 15: 1, 16: 2, 17: 4, 18: 3, 19: 3, 20: 2, 21: 3, 22: 4, 23: 2, 24: 1, 25: 1, 26: 1, 27: 4 } },
+      '2018-제1회-독해': { label: '2018년 제1회 독해', count: 25, keys: { 1: 1, 2: 2, 3: 2, 4: 1, 5: 4, 6: 2, 7: 3, 8: 3, 9: 3, 10: 4, 11: 2, 12: 4, 13: 1, 14: 3, 15: 4, 16: 1, 17: 4, 18: 3, 19: 4, 20: 2, 21: 2, 22: 4, 23: 1, 24: 1, 25: 3 } },
+      '2018-제1회-청독해': { label: '2018년 제1회 청독해', count: 12, keys: { 1: 1, 2: 4, 3: 4, 4: 3, 5: 3, 6: 3, 7: 2, 8: 2, 9: 1, 10: 3, 11: 4, 12: 2 } },
+      '2018-제1회-청해': { label: '2018년 제1회 청해', count: 27, keys: { 13: 1, 14: 3, 15: 1, 16: 2, 17: 2, 18: 4, 19: 4, 20: 1, 21: 2, 22: 2, 23: 4, 24: 4, 25: 2, 26: 4, 27: 3 } },
+      '2019-제1회-독해': { label: '2019년 제1회 독해', count: 25, keys: { 1: 1, 2: 2, 3: 4, 4: 1, 5: 2, 6: 2, 7: 3, 8: 3, 9: 4, 10: 1, 11: 3, 12: 3, 13: 2, 14: 4, 15: 3, 16: 1, 17: 2, 18: 4, 19: 3, 20: 1, 21: 4, 22: 1, 23: 1, 24: 2, 25: 4 } },
+      '2019-제1회-청독해': { label: '2019년 제1회 청독해 (청독해 5번 ※(미게재/제외))', count: 12, keys: { 1: 4, 2: 2, 3: 2, 4: 3, 6: 2, 7: 2, 8: 1, 9: 2, 10: 1, 11: 1, 12: 4 } },
+      '2019-제1회-청해': { label: '2019년 제1회 청해', count: 27, keys: { 13: 1, 14: 2, 15: 3, 16: 2, 17: 4, 18: 4, 19: 4, 20: 2, 21: 3, 22: 2, 23: 1, 24: 3, 25: 4, 26: 4, 27: 1 } },
+      '2020-제2회-독해': { label: '2020년 제2회 독해', count: 25, keys: { 1: 4, 2: 2, 3: 1, 4: 2, 5: 4, 6: 3, 7: 4, 8: 3, 9: 2, 10: 3, 11: 1, 12: 4, 13: 2, 14: 2, 15: 4, 16: 4, 17: 4, 18: 1, 19: 3, 20: 4, 21: 2, 22: 1, 23: 1, 24: 3, 25: 2 } },
+      '2020-제2회-청독해': { label: '2020년 제2회 청독해', count: 12, keys: { 1: 1, 2: 1, 3: 4, 4: 3, 5: 3, 6: 3, 7: 2, 8: 1, 9: 2, 10: 2, 11: 2, 12: 4 } },
+      '2020-제2회-청해': { label: '2020년 제2회 청해', count: 27, keys: { 13: 4, 14: 3, 15: 2, 16: 2, 17: 4, 18: 2, 19: 3, 20: 4, 21: 3, 22: 2, 23: 1, 24: 2, 25: 4, 26: 1, 27: 1 } },
+      '2021-제1회-독해': { label: '2021년 제1회 독해', count: 25, keys: { 1: 2, 2: 4, 3: 2, 4: 1, 5: 2, 6: 3, 7: 1, 8: 1, 9: 2, 10: 4, 11: 1, 12: 2, 13: 4, 14: 1, 15: 2, 16: 3, 17: 1, 18: 4, 19: 1, 20: 4, 21: 4, 22: 3, 23: 2, 24: 1, 25: 3 } },
+      '2021-제1회-청독해': { label: '2021년 제1회 청독해', count: 12, keys: { 1: 2, 2: 4, 3: 1, 4: 3, 5: 4, 6: 2, 7: 4, 8: 1, 9: 2, 10: 3, 11: 2, 12: 3 } },
+      '2021-제1회-청해': { label: '2021년 제1회 청해', count: 27, keys: { 13: 2, 14: 4, 15: 1, 16: 2, 17: 2, 18: 3, 19: 3, 20: 2, 21: 4, 22: 1, 23: 3, 24: 1, 25: 1, 26: 2, 27: 3 } },
+      '2022-제1회-독해': { label: '2022년 제1회 독해 (독해 8번 ※(미게재/제외))', count: 25, keys: { 1: 1, 2: 4, 3: 3, 4: 2, 5: 3, 6: 2, 7: 3, 9: 1, 10: 4, 11: 1, 12: 1, 13: 2, 14: 1, 15: 4, 16: 3, 17: 3, 18: 2, 19: 4, 20: 2, 21: 2, 22: 1, 23: 3, 24: 1, 25: 2 } },
+      '2022-제1회-청독해': { label: '2022년 제1회 청독해', count: 12, keys: { 1: 4, 2: 2, 3: 3, 4: 1, 5: 2, 6: 1, 7: 3, 8: 1, 9: 4, 10: 4, 11: 2, 12: 3 } },
+      '2022-제1회-청해': { label: '2022년 제1회 청해', count: 27, keys: { 13: 1, 14: 4, 15: 4, 16: 2, 17: 2, 18: 3, 19: 1, 20: 3, 21: 4, 22: 2, 23: 1, 24: 3, 25: 2, 26: 4, 27: 2 } },
+      '2023-제2회-독해': { label: '2023년 제2회 독해', count: 25, keys: { 1: 2, 2: 3, 3: 2, 4: 4, 5: 2, 6: 1, 7: 2, 8: 3, 9: 3, 10: 3, 11: 1, 12: 3, 13: 1, 14: 4, 15: 2, 16: 1, 17: 2, 18: 4, 19: 1, 20: 4, 21: 4, 22: 3, 23: 4, 24: 3, 25: 1 } },
+      '2023-제2회-청독해': { label: '2023년 제2회 청독해 (청독해 1번 ※(미게재/제외))', count: 12, keys: { 2: 3, 3: 1, 4: 2, 5: 3, 6: 1, 7: 4, 8: 1, 9: 2, 10: 4, 11: 2, 12: 4 } },
+      '2023-제2회-청해': { label: '2023년 제2회 청해', count: 27, keys: { 13: 3, 14: 3, 15: 3, 16: 4, 17: 2, 18: 4, 19: 2, 20: 1, 21: 4, 22: 4, 23: 1, 24: 3, 25: 3, 26: 2, 27: 4 } },
+      '2024-제1회-독해': { label: '2024년 제1회 독해 (이미지 상단에 회차 표기 없음(기본 제1회로 저장), 청독해 10번 ※(미게재/제외))', count: 25, keys: { 1: 1, 2: 4, 3: 3, 4: 4, 5: 3, 6: 1, 7: 1, 8: 3, 9: 2, 10: 3, 11: 2, 12: 1, 13: 1, 14: 4, 15: 2, 16: 1, 17: 3, 18: 2, 19: 4, 20: 3, 21: 2, 22: 4, 23: 1, 24: 2, 25: 4 } },
+      '2024-제1회-청독해': { label: '2024년 제1회 청독해 (이미지 상단에 회차 표기 없음(기본 제1회로 저장), 청독해 10번 ※(미게재/제외))', count: 12, keys: { 1: 3, 2: 2, 3: 1, 4: 4, 5: 3, 6: 3, 7: 4, 8: 1, 9: 2, 11: 3, 12: 2 } },
+      '2024-제1회-청해': { label: '2024년 제1회 청해 (이미지 상단에 회차 표기 없음(기본 제1회로 저장), 청독해 10번 ※(미게재/제외))', count: 27, keys: { 13: 4, 14: 1, 15: 4, 16: 3, 17: 1, 18: 3, 19: 2, 20: 3, 21: 2, 22: 1, 23: 2, 24: 3, 25: 4, 26: 2, 27: 4 } }
     };
 
     const state = {
@@ -1301,7 +1358,8 @@
       viewMode: 'continuous', // 'continuous' | 'spread'
       swapSpread: false,
       driveClientId: '',
-      driveBackupFilename: 'eju-study-backup.json',
+      driveBackupFilename: 'eju-study-lite.json',
+      sampleDeleted: false,
       driveAutoUpload: false,
       driveLastBackupAt: null,
       driveAccessToken: null,
@@ -1708,6 +1766,7 @@
           swapSpread: state.swapSpread,
           driveClientId: state.driveClientId,
           driveBackupFilename: state.driveBackupFilename,
+          sampleDeleted: state.sampleDeleted,
           driveAutoUpload: state.driveAutoUpload,
           driveLastBackupAt: state.driveLastBackupAt,
           driveFolderUrl: state.driveFolderUrl,
@@ -1774,6 +1833,9 @@
         if (typeof parsed.driveBackupFilename === 'string' && parsed.driveBackupFilename.trim()) {
           state.driveBackupFilename = parsed.driveBackupFilename.trim();
         }
+        if (typeof parsed.sampleDeleted === 'boolean') {
+          state.sampleDeleted = parsed.sampleDeleted;
+        }
         if (typeof parsed.driveAutoUpload === 'boolean') {
           state.driveAutoUpload = parsed.driveAutoUpload;
         }
@@ -1789,6 +1851,7 @@
     }
 
     function ensureSampleDoc() {
+      if (state.sampleDeleted) return;
       if (!state.docs.some((d) => d.id === SAMPLE_DOC_ID)) {
         state.docs.unshift({
           id: SAMPLE_DOC_ID,
@@ -1803,6 +1866,30 @@
           createdAt: Date.now()
         });
       }
+    }
+
+    function renderEmptyViewerState() {
+      state.activePdf = null;
+      state.activeDocId = '';
+      state.pageNum = 1;
+      state.pageCount = 0;
+      els.activeDocTitle.textContent = '열린 PDF 없음';
+      els.activeDocMeta.textContent = "상단의 'PDF 열기' 버튼으로 파일을 추가하세요.";
+      els.pageNumInput.value = '0';
+      els.pageCountLabel.textContent = '0';
+      els.prevPageBtn.disabled = true;
+      els.nextPageBtn.disabled = true;
+      pageCanvases.clear();
+      pagesContainer.innerHTML = `
+        <div class="flex flex-col items-center justify-center py-24 px-6 text-center text-slate-400">
+          <div class="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mb-3 text-slate-500">
+            <i data-lucide="file-plus" class="w-6 h-6"></i>
+          </div>
+          <div class="text-sm font-bold text-slate-700 mb-1">등록된 PDF가 없습니다</div>
+          <div class="text-xs text-slate-500">오른쪽 위 <span class="font-semibold text-blue-600">PDF 열기</span> 버튼으로 연도별 EJU PDF를 추가해 보세요.</div>
+        </div>`;
+      if (window.lucide) window.lucide.createIcons();
+      updatePageAnnotCount();
     }
 
     function formatBytes(bytes) {
@@ -1913,10 +2000,9 @@
                     <button class="doc-edit-btn p-1 rounded hover:bg-slate-200/70 text-slate-500 cursor-pointer" data-edit-id="${doc.id}" title="연도·제목 수정">
                       <i data-lucide="pencil" class="w-3 h-3"></i>
                     </button>
-                    ${!doc.isSample ? `
                     <button class="doc-del-btn p-1 rounded hover:bg-rose-100 text-slate-500 hover:text-rose-600 cursor-pointer" data-del-id="${doc.id}" title="파일 삭제">
                       <i data-lucide="trash-2" class="w-3 h-3"></i>
-                    </button>` : ''}
+                    </button>
                   </div>
                 </div>
                 ${doc.note ? `<div class="mt-1.5 text-[11px] text-slate-500 truncate">${escapeHtml(doc.note)}</div>` : ''}
@@ -1957,17 +2043,23 @@
           const doc = state.docs.find((d) => d.id === btn.dataset.delId);
           if (!doc) return;
           askConfirm('파일 삭제', `"${doc.title}" 파일과 해당 페이지 주석·OMR 기록을 삭제할까요?`, async () => {
+            if (doc.isSample) state.sampleDeleted = true;
             await deletePdfBinary(doc.id);
             state.docs = state.docs.filter((d) => d.id !== doc.id);
             delete state.annotations[doc.id];
             delete state.omr[doc.id];
             delete state.lastPages[doc.id];
             if (state.activeDocId === doc.id) {
-              state.activeDocId = state.docs[0] ? state.docs[0].id : SAMPLE_DOC_ID;
-              await openDocById(state.activeDocId);
+              if (state.docs[0]) {
+                state.activeDocId = state.docs[0].id;
+                await openDocById(state.activeDocId);
+              } else {
+                renderEmptyViewerState();
+              }
             }
             persistState();
             renderLibrary();
+            renderOmr();
             showToast('파일을 삭제했습니다.');
           });
         });
@@ -2066,8 +2158,11 @@
       });
 
       els.viewport.classList.toggle('tool-select', tool === 'select');
+      els.viewport.classList.toggle('tool-eraser', tool === 'eraser');
       if (tool !== 'select') {
         hideSelectionPopover();
+        const sel = window.getSelection && window.getSelection();
+        if (sel && sel.removeAllRanges) sel.removeAllRanges();
       }
       if (tool !== 'text') {
         els.textNoteEditor.classList.add('hidden');
@@ -2614,7 +2709,10 @@
     // Open Doc by ID (restores last-viewed page!)
     async function openDocById(docId) {
       const doc = state.docs.find((d) => d.id === docId);
-      if (!doc) return;
+      if (!doc) {
+        if (state.docs.length === 0) renderEmptyViewerState();
+        return;
+      }
 
       clearTimeout(zoomRerenderTimer);
       state.activeDocId = doc.id;
@@ -2959,6 +3057,9 @@
         els.pageNumInput.value = String(pNum);
         updatePageAnnotCount();
         if (state.tool === 'select') return;
+        const sel = window.getSelection && window.getSelection();
+        if (sel && sel.removeAllRanges) sel.removeAllRanges();
+        if (state.tool !== 'text') e.preventDefault();
 
         const pt = getNormPt(e, canvas);
 
@@ -3626,8 +3727,29 @@
       hideSelectionPopover();
     });
 
-    // ================= Google OAuth & Drive Cloud Backup =================
-    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly';
+    // ================= Google OAuth & Ultra-Lightweight Drive Sync =================
+    const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+    const OMR_BY_KEY_STORAGE = 'ejuOmrByKeyCache';
+
+    function getDocYearKey(doc) {
+      if (!doc) return '';
+      return `${doc.year || ''}-${doc.session || ''}-${doc.section || ''}`;
+    }
+
+    function loadOmrByKeyCache() {
+      try {
+        const raw = localStorage.getItem(OMR_BY_KEY_STORAGE);
+        return raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function saveOmrByKeyCache(cache) {
+      try {
+        localStorage.setItem(OMR_BY_KEY_STORAGE, JSON.stringify(cache));
+      } catch (e) {}
+    }
 
     function formatLastBackupTime(ts) {
       if (!ts) return null;
@@ -3646,7 +3768,7 @@
 
     function refreshDriveModalUI() {
       $('oauthClientIdInput').value = state.driveClientId || '';
-      $('driveBackupFilenameInput').value = state.driveBackupFilename || 'eju-study-backup.json';
+      $('driveBackupFilenameInput').value = state.driveBackupFilename || 'eju-study-lite.json';
       $('driveAutoUploadCheck').checked = Boolean(state.driveAutoUpload);
       const lastEl = $('driveLastBackupText');
       if (state.driveLastBackupAt) {
@@ -3664,59 +3786,65 @@
     }
 
     async function buildBackupPayloadObject() {
-      const fullScraps = [];
-      for (const s of state.scraps) {
-        const dataUrl = getScrapDataUrl(s) || await loadScrapImage(s.id) || '';
-        fullScraps.push({ ...s, dataUrl });
-      }
-      return {
-        version: 2,
-        exportedAt: new Date().toISOString(),
-        docs: state.docs,
-        annotations: state.annotations,
-        scraps: fullScraps,
-        omr: state.omr,
-        scoreHistory: state.scoreHistory,
-        lastPages: state.lastPages,
-        darkMode: state.darkMode,
-        pdfFilterMode: state.pdfFilterMode,
-        driveClientId: state.driveClientId,
-        driveBackupFilename: state.driveBackupFilename
-      };
-    }
-
-    async function importPdfArrayBuffer(arrayBuffer, meta) {
-      const id = 'doc_' + Date.now();
-      await savePdfBinary(id, arrayBuffer);
-      state.docs.unshift({
-        id,
-        title: meta.title || '구글 드라이브 PDF',
-        year: Number(meta.year) || new Date().getFullYear(),
-        session: meta.session || '제1회',
-        section: meta.section || '독해',
-        note: meta.note || '구글 드라이브에서 가져옴',
-        isSample: false,
-        size: arrayBuffer.byteLength,
-        pageCount: 1,
-        createdAt: Date.now()
+      const omrByKey = { ...loadOmrByKeyCache() };
+      Object.entries(PRELOADED_ANSWER_KEYS || {}).forEach(([k, entry]) => {
+        if (!omrByKey[k]) {
+          omrByKey[k] = {
+            count: Number(entry.count) || Math.max(20, Object.keys(entry.keys || {}).length),
+            keys: { ...(entry.keys || {}) },
+            answers: {},
+            memos: {},
+            graded: false,
+            docTitle: entry.label || k,
+            docSize: 0,
+            updatedAt: 0
+          };
+        } else if (!omrByKey[k].keys || Object.keys(omrByKey[k].keys).length === 0) {
+          omrByKey[k].keys = { ...(entry.keys || {}) };
+        }
       });
-      $('driveModal').classList.add('hidden');
-      await openDocById(id);
-      switchSidebarTab('library');
-      showToast(`${meta.title || 'PDF'} 파일을 드라이브에서 불러왔습니다!`);
+      Object.entries(state.omr || {}).forEach(([docId, val]) => {
+        const doc = state.docs.find((d) => d.id === docId);
+        const yKey = getDocYearKey(doc);
+        if (yKey && val) {
+          omrByKey[yKey] = {
+            ...val,
+            docTitle: doc ? doc.title : '',
+            docSize: doc ? doc.size || 0 : 0,
+            updatedAt: Date.now()
+          };
+        }
+      });
+      saveOmrByKeyCache(omrByKey);
+
+      return {
+        type: 'eju-study-lite',
+        version: 3,
+        exportedAt: new Date().toISOString(),
+        docs: state.docs.map(({ id, title, year, session, section, size }) => ({ id, title, year, session, section, size })),
+        omr: state.omr,
+        omrByKey,
+        scoreHistory: state.scoreHistory,
+        memo: (typeof memoText !== 'undefined' && memoText) ? memoText.value : (localStorage.getItem('ejuWordMemo') || '')
+      };
     }
 
     function ensureGoogleToken(callback) {
       const clientId = $('oauthClientIdInput').value.trim() || state.driveClientId;
       if (!clientId) {
+        refreshDriveModalUI();
+        $('driveModal').classList.remove('hidden');
         setDriveAuthStatus('먼저 Google OAuth Client ID를 입력하거나 JSON 파일을 불러와 주세요.', 'error');
+        if (window.lucide) window.lucide.createIcons();
         return;
       }
       state.driveClientId = clientId;
-      state.driveBackupFilename = $('driveBackupFilenameInput').value.trim() || 'eju-study-backup.json';
+      state.driveBackupFilename = $('driveBackupFilenameInput').value.trim() || 'eju-study-lite.json';
       persistState();
 
       if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        refreshDriveModalUI();
+        $('driveModal').classList.remove('hidden');
         setDriveAuthStatus('Google 로그인 스크립트를 불러오지 못했습니다. 인터넷 연결과 배포된 환경(GitHub Pages 등)을 확인해 주세요.', 'error');
         return;
       }
@@ -3745,7 +3873,8 @@
     }
 
     async function findDriveBackupFile(token, filename) {
-      const q = encodeURIComponent(`name = '${filename.replace(/'/g, "\'")}' and trashed = false`);
+      const safeName = String(filename || '').replace(/'/g, "\\'");
+      const q = encodeURIComponent(`name = '${safeName}' and trashed = false`);
       const resp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc`, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -3760,12 +3889,12 @@
         if (!silent) ensureGoogleToken(() => uploadBackupToDrive(false));
         return;
       }
-      const filename = $('driveBackupFilenameInput').value.trim() || state.driveBackupFilename || 'eju-study-backup.json';
+      const filename = $('driveBackupFilenameInput').value.trim() || state.driveBackupFilename || 'eju-study-lite.json';
       state.driveBackupFilename = filename;
       try {
-        if (!silent) setDriveAuthStatus('Google Drive에 백업 업로드 중...', 'info');
+        if (!silent) setDriveAuthStatus('Google Drive에 초경량 백업 업로드 중...', 'info');
         const payload = await buildBackupPayloadObject();
-        const jsonStr = JSON.stringify(payload, null, 2);
+        const jsonStr = JSON.stringify(payload);
         const existing = await findDriveBackupFile(token, filename);
 
         let url = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
@@ -3778,20 +3907,12 @@
 
         const boundary = 'eju_drive_boundary_' + Date.now();
         const body =
-          `--${boundary}
-` +
-          `Content-Type: application/json; charset=UTF-8
-
-` +
-          `${JSON.stringify(metadata)}
-` +
-          `--${boundary}
-` +
-          `Content-Type: application/json
-
-` +
-          `${jsonStr}
-` +
+          `--${boundary}\r\n` +
+          `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+          `${JSON.stringify(metadata)}\r\n` +
+          `--${boundary}\r\n` +
+          `Content-Type: application/json\r\n\r\n` +
+          `${jsonStr}\r\n` +
           `--${boundary}--`;
 
         const resp = await fetch(url, {
@@ -3806,9 +3927,10 @@
         state.driveLastBackupAt = Date.now();
         persistState();
         refreshDriveModalUI();
+        const kb = (new Blob([jsonStr]).size / 1024).toFixed(1);
         if (!silent) {
-          setDriveAuthStatus(`Drive에 "${filename}" 저장을 완료했습니다!`, 'ok');
-          showToast('Google Drive 백업 완료!');
+          setDriveAuthStatus(`Drive에 "${filename}" 저장 완료! (${kb} KB)`, 'ok');
+          showToast(`Drive 초경량 저장 완료! (${kb} KB)`);
         }
       } catch (err) {
         if (!silent) setDriveAuthStatus('백업 실패: 로그인 토큰이 만료되었거나 권한이 없습니다. 다시 로그인해 주세요.', 'error');
@@ -3821,9 +3943,9 @@
         ensureGoogleToken(() => restoreBackupFromDrive());
         return;
       }
-      const filename = $('driveBackupFilenameInput').value.trim() || state.driveBackupFilename || 'eju-study-backup.json';
+      const filename = $('driveBackupFilenameInput').value.trim() || state.driveBackupFilename || 'eju-study-lite.json';
       try {
-        setDriveAuthStatus('Drive에서 백업 파일을 찾는 중...', 'info');
+        setDriveAuthStatus('Drive에서 정답·메모 파일을 찾는 중...', 'info');
         const file = await findDriveBackupFile(token, filename);
         if (!file) {
           setDriveAuthStatus(`Drive에 "${filename}" 파일이 아직 없습니다.`, 'error');
@@ -3835,102 +3957,72 @@
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
 
-        if (Array.isArray(data.docs)) {
-          data.docs.forEach((d) => { if (!state.docs.some((ex) => ex.id === d.id)) state.docs.push(d); });
-        }
-        if (data.annotations && typeof data.annotations === 'object') {
-          Object.entries(data.annotations).forEach(([docId, pages]) => {
-            if (!state.annotations[docId]) state.annotations[docId] = pages;
+        // Merge omrByKey cache so even PDFs opened later auto-match by year-session-section
+        const cache = { ...loadOmrByKeyCache() };
+        if (data.omrByKey && typeof data.omrByKey === 'object') {
+          Object.entries(data.omrByKey).forEach(([k, val]) => {
+            if (k && val) cache[k] = val;
           });
         }
-        if (Array.isArray(data.scraps)) {
-          for (const sc of data.scraps) {
-            if (!state.scraps.some((ex) => ex.id === sc.id)) {
-              if (sc.dataUrl) await saveScrapImage(sc.id, sc.dataUrl);
-              const meta = { ...sc, hasIdbImage: state.dbAvailable };
-              if (state.dbAvailable) delete meta.dataUrl;
-              state.scraps.push(meta);
-            }
+        if (data.omr && typeof data.omr === 'object' && Array.isArray(data.docs)) {
+          Object.entries(data.omr).forEach(([oldId, val]) => {
+            const oldDoc = data.docs.find((d) => d.id === oldId);
+            const yKey = getDocYearKey(oldDoc);
+            if (yKey && val) cache[yKey] = { ...val, docTitle: oldDoc.title || '', docSize: oldDoc.size || 0 };
+          });
+        }
+        saveOmrByKeyCache(cache);
+
+        // Apply matching OMR records to currently loaded docs
+        let matchedCount = 0;
+        const hasAnswers = (o) => o && Object.keys(o.answers || {}).length > 0;
+        const hasKeys = (o) => o && Object.keys(o.keys || {}).length > 0;
+
+        state.docs.forEach((doc) => {
+          const yKey = getDocYearKey(doc);
+          const fromKey = yKey ? cache[yKey] : null;
+          const fromId = data.omr && data.omr[doc.id];
+          const fromTitleOrSize = Array.isArray(data.docs)
+            ? (() => {
+                const hit = data.docs.find((od) => (od.size && doc.size && od.size === doc.size) || (od.title && od.title === doc.title));
+                return hit && data.omr ? data.omr[hit.id] : null;
+              })()
+            : null;
+          const best = fromId || fromTitleOrSize || fromKey;
+          if (best && (hasAnswers(best) || hasKeys(best) || Object.keys(best.memos || {}).length > 0)) {
+            state.omr[doc.id] = {
+              count: Number(best.count) || 20,
+              keys: { ...(best.keys || {}) },
+              answers: { ...(best.answers || {}) },
+              memos: { ...(best.memos || {}) },
+              graded: Boolean(best.graded)
+            };
+            matchedCount++;
           }
-        }
-        if (data.omr && typeof data.omr === 'object') {
-          Object.entries(data.omr).forEach(([docId, val]) => {
-            if (!state.omr[docId]) state.omr[docId] = val;
+        });
+
+        // Keep unmatched raw OMR IDs harmlessly? No, keep local state super clean.
+        if (Array.isArray(data.scoreHistory)) {
+          data.scoreHistory.forEach((h) => {
+            if (!state.scoreHistory.some((ex) => ex.id === h.id)) state.scoreHistory.push(h);
           });
         }
-        if (Array.isArray(data.scoreHistory)) {
-          data.scoreHistory.forEach((h) => { if (!state.scoreHistory.some((ex) => ex.id === h.id)) state.scoreHistory.push(h); });
+
+        if (typeof data.memo === 'string' && typeof memoText !== 'undefined' && memoText) {
+          const lines = [...memoText.value.split('\n'), ...data.memo.split('\n')].filter((l) => l.trim());
+          memoText.value = [...new Set(lines)].join('\n');
+          saveMemo();
         }
-        if (data.lastPages && typeof data.lastPages === 'object') {
-          state.lastPages = { ...data.lastPages, ...state.lastPages };
-        }
-        ensureSampleDoc();
+
         persistState();
-        renderLibrary();
-        renderScraps();
-        renderAnnotations();
         renderOmr();
-        setDriveAuthStatus(`"${filename}" 복원을 완료했습니다!`, 'ok');
-        showToast('Drive 백업 데이터를 복원했습니다!');
+        const msg = matchedCount > 0
+          ? `정답·메모 가져오기 완료! (${matchedCount}개 문서 자동 매칭)`
+          : '가져오기 완료! (단어 메모·성적 기록 반영됨. PDF를 열면 연도별로 자동 매칭됩니다)';
+        setDriveAuthStatus(msg, 'ok');
+        showToast(msg);
       } catch (err) {
         setDriveAuthStatus('복원 실패: 권한 또는 파일 형식을 확인해 주세요.', 'error');
-      }
-    }
-
-    async function browseDrivePdfs() {
-      const token = state.driveAccessToken;
-      if (!token) {
-        ensureGoogleToken(() => browseDrivePdfs());
-        return;
-      }
-      const listEl = $('driveFolderFileList');
-      listEl.classList.remove('hidden');
-      listEl.innerHTML = '<div class="text-center py-3 text-slate-400 text-[11px]">내 Drive에서 PDF 목록 불러오는 중...</div>';
-      try {
-        const q = encodeURIComponent("mimeType = 'application/pdf' and trashed = false");
-        const resp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=40&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime)`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
-        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-        const data = await resp.json();
-        const files = data.files || [];
-        if (files.length === 0) {
-          listEl.innerHTML = '<div class="text-center py-3 text-slate-400 text-[11px]">Drive에 저장된 PDF 파일이 없습니다.</div>';
-          return;
-        }
-        listEl.innerHTML = files.map((f) => `
-          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-slate-200 hover:border-blue-300">
-            <div class="min-w-0 flex-1">
-              <div class="text-[11px] font-semibold text-slate-800 truncate">${escapeHtml(f.name)}</div>
-              <div class="text-[10px] text-slate-400">${f.size ? formatBytes(Number(f.size)) : 'PDF'}</div>
-            </div>
-            <button type="button" class="drive-pdf-open-btn h-7 px-2.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-semibold shrink-0 cursor-pointer" data-file-id="${f.id}" data-file-name="${escapeHtml(f.name)}">열기</button>
-          </div>
-        `).join('');
-
-        listEl.querySelectorAll('.drive-pdf-open-btn').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const fid = btn.dataset.fileId;
-            const fname = btn.dataset.fileName;
-            btn.disabled = true;
-            btn.textContent = '받는중...';
-            try {
-              const r = await fetch(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media`, {
-                headers: { Authorization: `Bearer ${token}` }
-              });
-              if (!r.ok) throw new Error(`HTTP ${r.status}`);
-              const buf = await r.arrayBuffer();
-              const g = guessMetadataFromFilename(fname);
-              await importPdfArrayBuffer(buf, g);
-            } catch (e) {
-              showToast('PDF를 불러오지 못했습니다.');
-              btn.disabled = false;
-              btn.textContent = '열기';
-            }
-          });
-        });
-      } catch (err) {
-        listEl.innerHTML = '<div class="text-center py-3 text-rose-600 text-[11px]">목록 불러오기 실패: 다시 로그인해 주세요.</div>';
       }
     }
 
@@ -3947,7 +4039,7 @@
       persistState();
     });
     $('driveBackupFilenameInput').addEventListener('change', () => {
-      state.driveBackupFilename = $('driveBackupFilenameInput').value.trim() || 'eju-study-backup.json';
+      state.driveBackupFilename = $('driveBackupFilenameInput').value.trim() || 'eju-study-lite.json';
       persistState();
     });
     $('driveAutoUploadCheck').addEventListener('change', (e) => {
@@ -3980,7 +4072,8 @@
     $('googleLoginBtn').addEventListener('click', () => ensureGoogleToken());
     $('driveBackupSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
     $('driveBackupRestoreBtn').addEventListener('click', () => restoreBackupFromDrive());
-    $('driveBrowsePdfsBtn').addEventListener('click', () => browseDrivePdfs());
+    $('omrDriveSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
+    $('omrDriveLoadBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('driveExportJsonBtn').addEventListener('click', () => $('exportBackupBtn').click());
     $('driveImportJsonBtn').addEventListener('click', () => $('importBackupInput').click());
 
@@ -4144,6 +4237,91 @@
         showToast('올바른 백업 JSON 파일이 아닙니다.');
       }
       e.target.value = '';
+    });
+
+    // Word memo + lightweight save/load (grading and words only)
+    const MEMO_KEY = 'ejuWordMemo';
+    const memoText = $('memoText');
+    let _memoPersistTimer = null;
+    const saveMemo = () => {
+      try {
+        localStorage.setItem(MEMO_KEY, memoText.value);
+        clearTimeout(_memoPersistTimer);
+        _memoPersistTimer = setTimeout(() => persistState(), 800);
+      } catch (e) {
+        showToast('메모를 저장하지 못했습니다.');
+      }
+    };
+    try { memoText.value = localStorage.getItem(MEMO_KEY) || ''; } catch (e) {}
+    memoText.addEventListener('input', saveMemo);
+    const showMemo = (show) => $('memoPanel').classList.toggle('hidden', !show);
+    if (window.innerWidth <= 900) showMemo(false);
+    $('toggleMemoBtn').addEventListener('click', () => showMemo($('memoPanel').classList.contains('hidden')));
+    $('closeMemoBtn').addEventListener('click', () => showMemo(false));
+    $('selMemoBtn').addEventListener('click', () => {
+      const word = (lastSelectedText || '').replace(/\s+/g, ' ').trim();
+      if (!word) return;
+      if (memoText.value.split('\n').includes(word)) showToast('이미 단어장에 있습니다.');
+      else {
+        memoText.value = (memoText.value.trimEnd() + '\n' + word).trimStart() + '\n';
+        saveMemo();
+        showMemo(true);
+        memoText.scrollTop = memoText.scrollHeight;
+      }
+      hideSelectionPopover();
+    });
+
+    $('studySaveBtn').addEventListener('click', () => {
+      const payload = {
+        type: 'eju-study',
+        docs: state.docs.map(({ id, title, size }) => ({ id, title, size })),
+        omr: state.omr,
+        scoreHistory: state.scoreHistory,
+        memo: memoText.value
+      };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `EJU_채점_단어_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    $('studyLoadBtn').addEventListener('click', () => $('studyFileInput').click());
+    $('studyFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (data.type !== 'eju-study') throw new Error('type');
+        // PDFs added on another device get new ids, so match by size or title
+        const localId = (oldId) => {
+          if (state.docs.some((d) => d.id === oldId)) return oldId;
+          const old = (data.docs || []).find((d) => d.id === oldId);
+          const hit = old && (state.docs.find((d) => old.size && d.size === old.size) || state.docs.find((d) => d.title === old.title));
+          return hit ? hit.id : null;
+        };
+        let unmatched = 0;
+        Object.entries(data.omr || {}).forEach(([oldId, val]) => {
+          const id = localId(oldId);
+          if (!id) unmatched++;
+          const target = id || oldId;
+          const mine = state.omr[target];
+          const filled = (o) => o && Object.keys(o.answers || {}).length > 0;
+          if (!filled(mine) || filled(val)) state.omr[target] = val;
+        });
+        (data.scoreHistory || []).forEach((h) => {
+          if (!state.scoreHistory.some((x) => x.id === h.id)) state.scoreHistory.push({ ...h, docId: localId(h.docId) || h.docId });
+        });
+        const lines = [...memoText.value.split('\n'), ...String(data.memo || '').split('\n')].filter((l) => l.trim());
+        memoText.value = [...new Set(lines)].join('\n');
+        saveMemo();
+        persistState();
+        renderOmr();
+        showToast(unmatched ? `불러왔습니다. PDF가 없는 채점 ${unmatched}개는 PDF를 추가한 뒤 다시 불러오세요.` : '채점과 단어를 불러왔습니다.');
+      } catch (err) {
+        showToast('채점·단어 저장 파일이 아닙니다.');
+      }
     });
 
     // Keyboard shortcuts
@@ -4453,16 +4631,34 @@
     }
 
     function ensureOmrData(docId = state.activeDocId) {
+      if (!docId) {
+        return { count: 20, keys: {}, answers: {}, memos: {}, graded: false };
+      }
       if (!state.omr[docId]) {
         const doc = state.docs.find((d) => d.id === docId);
-        const preloaded = findPreloadedKeys(doc) || (docId === SAMPLE_DOC_ID ? { 1: 3 } : {});
-        state.omr[docId] = {
-          count: docId === SAMPLE_DOC_ID ? 5 : Math.max(20, Object.keys(preloaded).length),
-          keys: preloaded,
-          answers: {},
-          memos: {},
-          graded: false
-        };
+        const yKey = (typeof getDocYearKey === 'function') ? getDocYearKey(doc) : '';
+        const cached = (yKey && typeof loadOmrByKeyCache === 'function') ? loadOmrByKeyCache()[yKey] : null;
+        const preEntry = (yKey && PRELOADED_ANSWER_KEYS[yKey]) ? PRELOADED_ANSWER_KEYS[yKey] : null;
+        const defaultCount = docId === SAMPLE_DOC_ID ? 5 : (preEntry && preEntry.count ? preEntry.count : (doc && doc.section === '청해' ? 27 : doc && doc.section === '청독해' ? 12 : doc && doc.section === '독해' ? 25 : 20));
+        if (cached && (Object.keys(cached.answers || {}).length > 0 || Object.keys(cached.keys || {}).length > 0 || Object.keys(cached.memos || {}).length > 0)) {
+          const mergedKeys = { ...((preEntry && preEntry.keys) || {}), ...(cached.keys || {}) };
+          state.omr[docId] = {
+            count: Number(cached.count) || defaultCount,
+            keys: mergedKeys,
+            answers: { ...(cached.answers || {}) },
+            memos: { ...(cached.memos || {}) },
+            graded: Boolean(cached.graded)
+          };
+        } else {
+          const preloaded = findPreloadedKeys(doc) || (docId === SAMPLE_DOC_ID ? { 1: 3 } : {});
+          state.omr[docId] = {
+            count: defaultCount,
+            keys: preloaded,
+            answers: {},
+            memos: {},
+            graded: false
+          };
+        }
       }
       const d = state.omr[docId];
       if (!d.keys) d.keys = {};
@@ -4760,6 +4956,10 @@
 
     $('omrCopyReportBtn').addEventListener('click', () => {
       const doc = getActiveDoc();
+      if (!doc) {
+        showToast('열린 PDF가 없습니다.');
+        return;
+      }
       const data = ensureOmrData();
       const st = computeGradeStats(data);
       const elapsedSec = getTimerElapsedSec();
