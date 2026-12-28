@@ -307,27 +307,34 @@
       background: rgba(255, 255, 255, 0.15);
       color: #ffffff;
     }
-    #pagesContainer.continuous-mode {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 24px;
-      width: 100%;
-    }
+    #pagesContainer.continuous-mode,
     #pagesContainer.spread-mode {
       display: flex;
       flex-direction: column;
       align-items: center;
+      align-items: safe center;
       gap: 24px;
-      width: 100%;
+      min-width: 100%;
+      width: max-content;
+      margin: 0 auto;
+      padding: 0 20px;
+      box-sizing: border-box;
+    }
+    .single-row {
+      display: flex;
+      justify-content: center;
+      justify-content: safe center;
+      min-width: 100%;
     }
     .spread-row {
       display: flex;
       flex-direction: row;
       align-items: flex-start;
       justify-content: center;
+      justify-content: safe center;
       gap: 16px;
       flex-wrap: nowrap;
+      min-width: 100%;
     }
     .page-label-pill {
       position: absolute;
@@ -690,6 +697,84 @@
       border-radius: 999px;
     }
     html.dark .sidebar-scroll::-webkit-scrollbar-track,
+    /* Layout A: Slim Header + Bottom Floating Pill Toolbar */
+    main.editor-main {
+      position: relative;
+    }
+    .toolbar-surface {
+      position: absolute !important;
+      left: 50%;
+      bottom: 34px;
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 24px);
+      border: 1px solid #cbd5e1 !important;
+      border-radius: 16px !important;
+      background: rgba(255, 255, 255, 0.9) !important;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+      padding: 4px 8px !important;
+      z-index: 30;
+      opacity: 0.88;
+      transition: opacity 0.18s ease, box-shadow 0.18s ease;
+    }
+    .toolbar-surface:hover,
+    .toolbar-surface:focus-within {
+      opacity: 1;
+      box-shadow: 0 12px 34px rgba(15, 23, 42, 0.2);
+    }
+    #viewport {
+      padding-bottom: 108px !important;
+    }
+    html.dark .toolbar-surface {
+      background: rgba(17, 24, 39, 0.9) !important;
+      border-color: #334155 !important;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Layout C: Focus / Zen Mode */
+    #zenExitPill {
+      position: fixed;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 60;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.28);
+      opacity: 0.72;
+      transition: opacity 0.18s ease;
+    }
+    #zenExitPill:hover {
+      opacity: 1;
+    }
+    body.zen-mode header,
+    body.zen-mode #sidebar,
+    body.zen-mode main footer {
+      display: none !important;
+    }
+    body.zen-mode .toolbar-surface {
+      bottom: 14px;
+      opacity: 0.55;
+    }
+    body.zen-mode .toolbar-surface:hover,
+    body.zen-mode .toolbar-surface:focus-within {
+      opacity: 1;
+    }
+    body.zen-mode #zenExitPill {
+      display: inline-flex;
+    }
+
     html.dark #viewport::-webkit-scrollbar-track {
       background: #0f172a;
     }
@@ -718,7 +803,7 @@
 <body class="flex flex-col h-screen overflow-hidden">
 
   <!-- Top App Header -->
-  <header class="h-[52px] shrink-0 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-2 z-30">
+  <header class="h-10 shrink-0 bg-white border-b border-slate-200 px-2.5 flex items-center justify-between gap-2 z-30">
     <div class="flex items-center gap-2 min-w-0">
       <button id="toggleSidebarBtn" class="tool-btn px-2" title="사이드바 열기/닫기">
         <i data-lucide="panel-left" class="w-4 h-4"></i>
@@ -727,7 +812,7 @@
         <div class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shrink-0">EJU</div>
         <div class="min-w-0 leading-tight">
           <div class="text-[13px] font-bold text-slate-900 truncate" id="activeDocTitle">EJU 일본어 연습 페이지</div>
-          <div class="text-[11px] text-slate-500 truncate" id="activeDocMeta">샘플 · 2026년 · 제1회 · 독해</div>
+          <div class="text-[10px] text-slate-500 truncate leading-none mt-0.5" id="activeDocMeta">샘플 · 2026년 · 제1회 · 독해</div>
         </div>
       </div>
     </div>
@@ -752,7 +837,11 @@
 
       <!-- OMR / Auto-Grader Panel Toggle -->
       <button id="toggleMemoBtn" class="tool-btn border border-amber-200 h-8 px-2.5 rounded-lg">단어장</button>
-      <button id="toggleOmrBtn" class="tool-btn border border-emerald-200 bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100 h-8 px-3 rounded-lg" title="OMR 답안지 · 정답 체크 · 자동 채점">
+      <button type="button" id="zenModeBtn" class="tool-btn border border-slate-200 h-7 px-2 rounded-lg" title="집중(Zen) 모드 — 메뉴 숨기기">
+        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+        <span class="hide-sm">집중</span>
+      </button>
+      <button id="toggleOmrBtn" class="tool-btn border border-emerald-200 bg-emerald-50/90 text-emerald-800 hover:bg-emerald-100 h-7 px-2.5 rounded-lg" title="OMR 답안지 · 정답 체크 · 자동 채점">
         <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
         <span>OMR·채점</span>
       </button>
@@ -875,7 +964,7 @@
     </aside>
 
     <!-- Right Main Editor Area -->
-    <main class="flex-1 flex flex-col min-w-0 min-h-0">
+    <main class="editor-main flex-1 flex flex-col min-w-0 min-h-0">
 
       <!-- Clean Compact Toolbar -->
       <div class="toolbar-surface bg-white border-b border-slate-200 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0 z-20">
@@ -1539,6 +1628,13 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg toast whitespace-nowrap"></div>
+
+  <!-- Focus / Zen mode floating exit pill -->
+  <div id="zenExitPill">
+    <span id="zenTimerText" class="font-mono tabular-nums text-sky-300">40:00</span>
+    <span class="opacity-40">|</span>
+    <button type="button" id="exitZenModeBtn" class="hover:text-white cursor-pointer">집중 해제 (Esc)</button>
+  </div>
 
   <!-- Right-click context menu for pasted images -->
   <div id="imgContextMenu" class="hidden">
@@ -3089,7 +3185,7 @@
       const frag = document.createDocumentFragment();
       rows.forEach((rowPages) => {
         const rowEl = document.createElement('div');
-        rowEl.className = state.viewMode === 'spread' ? 'spread-row' : 'flex justify-center w-full';
+        rowEl.className = state.viewMode === 'spread' ? 'spread-row' : 'single-row';
         rowPages.forEach((p) => {
           const entry = pageCanvases.get(p);
           if (entry && entry.stage) rowEl.appendChild(entry.stage);
@@ -3156,7 +3252,7 @@
       const frag = document.createDocumentFragment();
       for (const rowPages of rows) {
         const rowEl = document.createElement('div');
-        rowEl.className = state.viewMode === 'spread' ? 'spread-row' : 'flex justify-center w-full';
+        rowEl.className = state.viewMode === 'spread' ? 'spread-row' : 'single-row';
         for (const p of rowPages) {
           const entry = createPageCard(p, cssW, cssH, dpr);
           entry.stage.dataset.pageNum = String(p);
@@ -6117,8 +6213,48 @@
       if (e.key === 'Escape') hideImgContextMenu();
     });
 
-    const APP_VERSION = '1.0.3';
+    // Focus / Zen Mode toggle (Layout C)
+    function setZenMode(on) {
+      document.body.classList.toggle('zen-mode', Boolean(on));
+      if (on) {
+        const zt = $('zenTimerText');
+        const td = $('timerDisplayBtn');
+        if (zt && td) zt.textContent = td.textContent;
+      }
+      setTimeout(() => { if (typeof relayoutPages === 'function') relayoutPages(state.pageNum); }, 60);
+    }
+    const zenBtn = $('zenModeBtn');
+    if (zenBtn) zenBtn.addEventListener('click', () => setZenMode(!document.body.classList.contains('zen-mode')));
+    const exitZenBtn = $('exitZenModeBtn');
+    if (exitZenBtn) exitZenBtn.addEventListener('click', () => setZenMode(false));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('zen-mode')) setZenMode(false);
+    });
+    setInterval(() => {
+      if (!document.body.classList.contains('zen-mode')) return;
+      const zt = $('zenTimerText');
+      const td = $('timerDisplayBtn');
+      if (zt && td) zt.textContent = td.textContent;
+    }, 500);
+
+    const APP_VERSION = '1.0.5';
     const APP_CHANGELOG = [
+      {
+        version: '1.0.5',
+        date: '2026-12-28',
+        items: [
+          '고배율 확대 시 좌우·하단 맨끝까지 스크롤되지 않던 잘림 버그 수정 (safe center · max-content)',
+          '최종 코드 점검 및 플로팅 툴바 하단 스크롤 여백 확보'
+        ]
+      },
+      {
+        version: '1.0.4',
+        date: '2026-12-28',
+        items: [
+          '시안 A+C 적용: 초슬림 1줄 헤더(40px) + 하단 플로팅 알약형 툴바',
+          '집중(Zen) 모드 버튼 추가 — 메뉴 자동 숨김 + 상단 미니 타이머 알약'
+        ]
+      },
       {
         version: '1.0.3',
         date: '2026-12-28',
@@ -6143,16 +6279,6 @@
         items: [
           '1장/2장 전환 및 좌우 위치 바꾸기 시 보고 있던 페이지 고정(점프 버그 수정)',
           '레이아웃 변경 시 스크롤 이벤트 간섭 차단 및 보이는 페이지 즉시 재렌더링'
-        ]
-      },
-      {
-        version: '1.0.0',
-        date: '2026-12-28',
-        items: [
-          'OMR 독해 · 청독해(1~12) · 청해(13~27) 3개 영역 탭 추가',
-          'PDF 지연 렌더링 & 제자리 확대로 로딩·확대 렉 개선',
-          '초경량 Google Drive 동기화(eju-study-lite.json) 및 10회분 정답지 내장',
-          '지우개 글자 선택 버그 수정 · 연습문제(샘플) 삭제 지원'
         ]
       }
     ].slice(0, 5);
