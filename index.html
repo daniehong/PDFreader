@@ -2786,13 +2786,17 @@
       }
     }
 
-    // Re-arrange already-rendered page cards instantly (ZERO PDF reload!)
-    function relayoutPages() {
+    let suppressScrollSync = false;
+
+    // Re-arrange already-rendered page cards instantly (ZERO PDF reload, anchors current page!)
+    function relayoutPages(anchorPageOverride = null) {
+      const anchorPage = Math.max(1, Math.min(state.pageCount || 1, anchorPageOverride || state.pageNum || 1));
       updateViewModeUI();
       if (pageCanvases.size === 0 || renderedDocId !== state.activeDocId) {
         renderCurrentPage();
         return;
       }
+      suppressScrollSync = true;
       applyDisplayScaleToCachedPages(renderedScale !== state.scale);
       const rows = computeRowGroups();
       const frag = document.createDocumentFragment();
@@ -2807,7 +2811,27 @@
       });
       pagesContainer.innerHTML = '';
       pagesContainer.appendChild(frag);
+
+      // Re-anchor viewport right back onto the page the user was viewing
+      const anchorEntry = pageCanvases.get(anchorPage);
+      if (anchorEntry && anchorEntry.stage) {
+        const targetRow = anchorEntry.stage.parentElement || anchorEntry.stage;
+        const targetTop = Math.max(0, targetRow.offsetTop - 16);
+        els.viewport.scrollTop = targetTop;
+      }
+      state.pageNum = anchorPage;
+      els.pageNumInput.value = String(anchorPage);
+      els.prevPageBtn.disabled = anchorPage <= 1;
+      els.nextPageBtn.disabled = anchorPage >= state.pageCount;
       updatePageAnnotCount();
+      setupPageObserver(renderSessionId);
+      rerenderVisiblePagesInPlace();
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          suppressScrollSync = false;
+        });
+      });
     }
 
     // Build lightweight placeholder cards immediately, lazy-render ONLY visible pages!
@@ -3874,28 +3898,32 @@
       scrollToPage(n);
     });
     $('viewModeContinuousBtn').addEventListener('click', () => {
+      const keepPage = state.pageNum;
       state.viewMode = 'continuous';
       fitToWidth(false);
       persistState();
-      relayoutPages();
+      relayoutPages(keepPage);
       showToast('1장씩 보기 모드로 전환했습니다.');
     });
     $('viewModeSpreadBtn').addEventListener('click', () => {
+      const keepPage = state.pageNum;
       state.viewMode = 'spread';
       fitToWidth(false);
       persistState();
-      relayoutPages();
+      relayoutPages(keepPage);
       showToast('2장씩 나란히 보기 모드로 전환했습니다.');
     });
     $('swapSpreadBtn').addEventListener('click', () => {
+      const keepPage = state.pageNum;
       state.swapSpread = !state.swapSpread;
       persistState();
-      relayoutPages();
+      relayoutPages(keepPage);
       showToast('좌우 페이지 위치를 바꿨습니다.');
     });
 
     // Track visible page on scroll (prefers left page in spread row & saves last page)
     els.viewport.addEventListener('scroll', () => {
+      if (suppressScrollSync || pageCanvases.size === 0) return;
       const vpRect = els.viewport.getBoundingClientRect();
       const midY = vpRect.top + vpRect.height * 0.35;
       let bestPage = state.pageNum;
@@ -5534,8 +5562,16 @@
     }
 
     // App Version & Changelog (strictly capped at 5 latest entries; 1.0.9 -> 1.1.0)
-    const APP_VERSION = '1.0.0';
+    const APP_VERSION = '1.0.1';
     const APP_CHANGELOG = [
+      {
+        version: '1.0.1',
+        date: '2026-12-28',
+        items: [
+          '1장/2장 전환 및 좌우 위치 바꾸기 시 보고 있던 페이지 고정(점프 버그 수정)',
+          '레이아웃 변경 시 스크롤 이벤트 간섭 차단 및 보이는 페이지 즉시 재렌더링'
+        ]
+      },
       {
         version: '1.0.0',
         date: '2026-12-28',
