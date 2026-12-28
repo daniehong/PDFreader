@@ -5709,7 +5709,15 @@
     $('driveBackupRestoreBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('omrDriveSaveBtn').addEventListener('click', () => uploadBackupToDrive(false));
     const hDriveBtn = $('headerDriveBackupBtn');
-    if (hDriveBtn) hDriveBtn.addEventListener('click', () => uploadBackupToDrive(false, true));
+    if (hDriveBtn) hDriveBtn.addEventListener('click', () => {
+      const yr = selectedDriveYear();
+      const label = yr ? `${yr}년` : '선택된 연도';
+      askConfirm(
+        `${label} 백업 덮어쓰기 확인`,
+        `현재 상태(메모·주석·OMR·성적·스크랩)로 Google Drive의 backup-${yr || '연도'}.json을 덮어씁니다. 실수로 지운 내용이 없는지 확인 후 진행하세요.`,
+        () => uploadBackupToDrive(false, true)
+      );
+    });
     $('omrDriveLoadBtn').addEventListener('click', () => restoreBackupFromDrive());
     $('driveExportJsonBtn').addEventListener('click', () => $('exportBackupBtn').click());
     $('driveImportJsonBtn').addEventListener('click', () => $('importBackupInput').click());
@@ -7571,12 +7579,23 @@
       if (cb) cb.click();
     });
 
-    const APP_VERSION = '1.2.2';
+    const APP_VERSION = '1.2.3';
     const APP_CHANGELOG = [
+      {
+        version: '1.2.3',
+        date: '2026-12-28',
+        items: [
+          '버전 로그 모달이 열리지 않던 오류 수정 (notes → items 키 불일치 해결)',
+          '한 번 불러온 PDF 메모리 캐시 유지로 문서 전환 시 재로딩 방지',
+          '펜 기본 굵기 2pt 변경 및 단축키 Q로 이동',
+          '스페이스바 길게 누를 때 화면 스크롤되는 문제 수정',
+          '상단 백업 버튼 클릭 시 연도별 덮어쓰기 확인창 추가'
+        ]
+      },
       {
         version: '1.2.2',
         date: '2026-12-28',
-        notes: [
+        items: [
           '원본 PDF 폴더(1B-cnaQLR626PxDJ4TCvj3bUTYexjDWMd)에서 drive.readonly로 연도별 PDF 직접 조회·열기 지원',
           'PDF 열기 시 같은 연도의 backup-연도.json(메모·주석·OMR·성적) 자동 병합 복원',
           '백업 시 PDF 원본 재업로드 제거(참조 ID만 저장)로 용량 증가 방지 및 고속 백업'
