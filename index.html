@@ -277,6 +277,20 @@
     #pagesContainer.pdf-filter-dim .pdf-canvas {
       filter: brightness(0.84) contrast(0.95);
     }
+    #pagesContainer.pdf-filter-ivory .pdf-canvas {
+      background-color: #fdf5e6;
+      filter: sepia(0.12) saturate(1.06) brightness(0.985) contrast(0.97);
+    }
+    #pagesContainer.pdf-filter-ivory .canvas-stage::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 4px;
+      background: rgba(250, 240, 230, 0.28);
+      mix-blend-mode: multiply;
+      pointer-events: none;
+      z-index: 1;
+    }
     #pagesContainer.pdf-filter-sepia .pdf-canvas {
       filter: brightness(0.94) sepia(0.28) contrast(0.96);
     }
@@ -822,6 +836,83 @@
       display: inline-flex;
     }
 
+    /* Fix floating #modeBanner so screenshot mode never shifts PDF down */
+    #modeBanner {
+      position: absolute !important;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 45;
+      border-radius: 9999px;
+      border: 1px solid #fcd34d !important;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
+      max-width: calc(100% - 28px);
+    }
+    html.dark #modeBanner {
+      background-color: rgba(120, 53, 15, 0.92) !important;
+      border-color: rgba(251, 191, 36, 0.45) !important;
+      color: #fef3c7 !important;
+    }
+
+    /* Keep #memoPanel & #omrPanel cleanly above bottom status bar */
+    #sidebar,
+    #omrPanel,
+    #memoPanel {
+      z-index: 38 !important;
+    }
+    #memoPanel {
+      padding-bottom: 14px !important;
+    }
+
+    /* Stronger Dark Mode text contrast across inputs, placeholders, selects, modals, OCR */
+    html.dark input::placeholder,
+    html.dark textarea::placeholder {
+      color: #94a3b8 !important;
+      opacity: 0.85;
+    }
+    html.dark select option {
+      background-color: #111827;
+      color: #f1f5f9;
+    }
+    html.dark #screenshotModal .bg-white,
+    html.dark #scrapViewModal .bg-white,
+    html.dark #uploadModal .bg-white,
+    html.dark #driveModal .bg-white,
+    html.dark #backupModal .bg-white,
+    html.dark #changelogModal .bg-white {
+      background-color: #111827 !important;
+      color: #f1f5f9 !important;
+    }
+    html.dark #shotOcrBox {
+      background-color: rgba(14, 165, 233, 0.14) !important;
+      border-color: rgba(56, 189, 248, 0.38) !important;
+    }
+    html.dark #shotOcrText {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: rgba(56, 189, 248, 0.35) !important;
+    }
+    html.dark #memoText {
+      background-color: #0f172a !important;
+      color: #f8fafc !important;
+      border-color: #334155 !important;
+    }
+    html.dark #activeDocTitle {
+      color: #f8fafc !important;
+    }
+    html.dark #activeDocMeta {
+      color: #94a3b8 !important;
+    }
+    html.dark .text-blue-600 {
+      color: #60a5fa !important;
+    }
+    html.dark .text-sky-600 {
+      color: #38bdf8 !important;
+    }
+    html.dark .text-amber-900 {
+      color: #fef3c7 !important;
+    }
+
     html.dark #viewport::-webkit-scrollbar-track {
       background: #0f172a;
     }
@@ -918,8 +1009,9 @@
               <i data-lucide="eye" class="w-3 h-3"></i>
               <span>PDF 눈 보호 필터</span>
             </div>
-            <div class="grid grid-cols-4 gap-1 text-[10px]" id="pdfFilterMenuGroup">
+            <div class="grid grid-cols-5 gap-1 text-[9px]" id="pdfFilterMenuGroup">
               <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="none">원본</button>
+              <button type="button" class="pdf-filter-opt h-6 rounded border border-amber-200 bg-[#fdf5e6] hover:bg-[#faf0e6] text-slate-800 cursor-pointer" data-filter="ivory">아이보리</button>
               <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="dim">어둡게</button>
               <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="sepia">세피아</button>
               <button type="button" class="pdf-filter-opt h-6 rounded border border-slate-200 hover:bg-slate-100 cursor-pointer" data-filter="invert">반전</button>
@@ -1080,6 +1172,7 @@
           <div class="flex items-center gap-0.5 bg-slate-100/80 p-0.5 rounded-lg border border-slate-200/80 shrink-0">
             <button id="viewModeContinuousBtn" class="tool-btn active px-2 h-6 text-[11px]" title="1장씩 아래로 이어 보기">1장</button>
             <button id="viewModeSpreadBtn" class="tool-btn px-2 h-6 text-[11px]" title="2장씩 나란히 보기 (지문·문제 동시 확인)">2장</button>
+            <button id="coverSeparateBtn" type="button" class="tool-btn px-1.5 h-6 text-[11px]" title="표지(1페이지) 별도 표시 — Edge처럼 한 칸 밀어 지문·문제 나란히 보기">표지</button>
             <button id="swapSpreadBtn" class="tool-btn px-1.5 h-6 text-[11px]" title="2장 보기 좌우 위치 바꾸기">
               <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
             </button>
@@ -1117,7 +1210,7 @@
             <button id="togglePdfSearchBtn" class="tool-btn px-1.5 h-7 text-[11px]" title="PDF 텍스트 검색 (Ctrl+F)">
               <i data-lucide="search" class="w-3.5 h-3.5"></i>
             </button>
-            <button id="pdfFilterCycleBtn" class="tool-btn pdf-filter-btn px-1.5 h-7 text-[11px]" title="PDF 눈 보호 필터 전환 (원본 / 어둡게 / 세피아 / 반전)">
+            <button id="pdfFilterCycleBtn" class="tool-btn pdf-filter-btn px-1.5 h-7 text-[11px]" title="PDF 눈 보호 필터 전환 (원본 / 아이보리 / 어둡게 / 세피아 / 반전)">
               <i data-lucide="eye" class="w-3.5 h-3.5"></i>
               <span id="pdfFilterLabel" class="hide-sm text-[10px]">원본</span>
             </button>
@@ -1792,9 +1885,10 @@
       omrHideKey: false,
       omrOnlyWrong: false,
       darkMode: false,
-      pdfFilterMode: 'none', // 'none' | 'dim' | 'sepia' | 'invert'
+      pdfFilterMode: 'none', // 'none' | 'ivory' | 'dim' | 'sepia' | 'invert'
       viewMode: 'continuous', // 'continuous' | 'spread'
       swapSpread: false,
+      coverSeparate: false,
       driveClientId: '',
       driveBackupFilename: 'eju-study-lite.json',
       sampleDeleted: false,
@@ -2202,6 +2296,7 @@
           pdfFilterMode: state.pdfFilterMode,
           viewMode: state.viewMode,
           swapSpread: state.swapSpread,
+          coverSeparate: state.coverSeparate,
           driveClientId: state.driveClientId,
           driveBackupFilename: state.driveBackupFilename,
           sampleDeleted: state.sampleDeleted,
@@ -2250,11 +2345,14 @@
         if (typeof parsed.darkMode === 'boolean') {
           state.darkMode = parsed.darkMode;
         }
-        if (['none', 'dim', 'sepia', 'invert'].includes(parsed.pdfFilterMode)) {
+        if (['none', 'ivory', 'dim', 'sepia', 'invert'].includes(parsed.pdfFilterMode)) {
           state.pdfFilterMode = parsed.pdfFilterMode;
         }
         if (parsed.viewMode === 'continuous' || parsed.viewMode === 'spread') {
           state.viewMode = parsed.viewMode;
+        }
+        if (typeof parsed.coverSeparate === 'boolean') {
+          state.coverSeparate = parsed.coverSeparate;
         }
         if (typeof parsed.swapSpread === 'boolean') {
           state.swapSpread = parsed.swapSpread;
@@ -2810,6 +2908,11 @@
       $('viewModeContinuousBtn').classList.toggle('active', !isSpread);
       $('viewModeSpreadBtn').classList.toggle('active', isSpread);
       $('swapSpreadBtn').disabled = !isSpread;
+      const covBtn = $('coverSeparateBtn');
+      if (covBtn) {
+        covBtn.disabled = !isSpread;
+        covBtn.classList.toggle('active', Boolean(isSpread && state.coverSeparate));
+      }
       pagesContainer.className = isSpread ? 'spread-mode' : 'continuous-mode';
     }
 
@@ -3002,7 +3105,12 @@
     function computeRowGroups() {
       const rows = [];
       if (state.viewMode === 'spread') {
-        for (let p = 1; p <= state.pageCount; p += 2) {
+        let startP = 1;
+        if (state.coverSeparate && state.pageCount >= 1) {
+          rows.push([1]);
+          startP = 2;
+        }
+        for (let p = startP; p <= state.pageCount; p += 2) {
           const pair = p + 1 <= state.pageCount ? [p, p + 1] : [p];
           if (state.swapSpread && pair.length === 2) pair.reverse();
           rows.push(pair);
@@ -4496,6 +4604,16 @@
       relayoutPages(keepPage);
       showToast('2장씩 나란히 보기 모드로 전환했습니다.');
     });
+    const covBtnEl = $('coverSeparateBtn');
+    if (covBtnEl) {
+      covBtnEl.addEventListener('click', () => {
+        const keepPage = state.pageNum;
+        state.coverSeparate = !state.coverSeparate;
+        persistState();
+        relayoutPages(keepPage);
+        showToast(state.coverSeparate ? '표지(1p) 별도 표시 ON — 2p·3p부터 나란히 표시됩니다.' : '표지 별도 표시 OFF — 1p·2p부터 나란히 표시됩니다.');
+      });
+    }
     $('swapSpreadBtn').addEventListener('click', () => {
       const keepPage = state.pageNum;
       state.swapSpread = !state.swapSpread;
@@ -5034,7 +5152,7 @@
           state.lastPages = { ...data.lastPages, ...state.lastPages };
         }
         if (typeof data.darkMode === 'boolean') state.darkMode = data.darkMode;
-        if (['none', 'dim', 'sepia', 'invert'].includes(data.pdfFilterMode)) state.pdfFilterMode = data.pdfFilterMode;
+        if (['none', 'ivory', 'dim', 'sepia', 'invert'].includes(data.pdfFilterMode)) state.pdfFilterMode = data.pdfFilterMode;
         if (typeof data.driveFolderUrl === 'string' && isSafeHttpUrl(data.driveFolderUrl)) state.driveFolderUrl = data.driveFolderUrl.trim();
         ensureSampleDoc();
         applyDarkMode();
@@ -5217,11 +5335,11 @@
     });
 
     // ================= Dark Mode & PDF Eye-Comfort Filter =================
-    const PDF_FILTER_ORDER = ['none', 'dim', 'sepia', 'invert'];
-    const PDF_FILTER_LABELS = { none: '원본', dim: '어둡게', sepia: '세피아', invert: '반전' };
+    const PDF_FILTER_ORDER = ['none', 'ivory', 'dim', 'sepia', 'invert'];
+    const PDF_FILTER_LABELS = { none: '원본', ivory: '아이보리', dim: '어둡게', sepia: '세피아', invert: '반전' };
 
     function applyPdfFilter() {
-      pagesContainer.classList.remove('pdf-filter-dim', 'pdf-filter-sepia', 'pdf-filter-invert');
+      pagesContainer.classList.remove('pdf-filter-ivory', 'pdf-filter-dim', 'pdf-filter-sepia', 'pdf-filter-invert');
       if (state.pdfFilterMode !== 'none') {
         pagesContainer.classList.add(`pdf-filter-${state.pdfFilterMode}`);
       }
@@ -6392,8 +6510,45 @@
       });
     }
 
-    const APP_VERSION = '1.0.8';
+    // Ctrl+C copies captured screenshot image while screenshotModal is open
+    document.addEventListener('keydown', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c') return;
+      if (!els.screenshotModal || els.screenshotModal.classList.contains('hidden')) return;
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      const hasSel = window.getSelection && String(window.getSelection()).length > 0;
+      if (['INPUT', 'TEXTAREA'].includes(tag) && document.activeElement.selectionStart !== document.activeElement.selectionEnd) return;
+      if (hasSel) return;
+      e.preventDefault();
+      const cb = $('copyShotBtn');
+      if (cb) cb.click();
+    });
+
+    const APP_VERSION = '1.1.1';
     const APP_CHANGELOG = [
+      {
+        version: '1.1.1',
+        date: '2026-12-28',
+        items: [
+          'PDF 눈 보호 필터 순환 버튼에서 원본 → 아이보리로 정상 전환·표시되도록 라벨 누락 수정'
+        ]
+      },
+      {
+        version: '1.1.0',
+        date: '2026-12-28',
+        items: [
+          '기본 라이트 배경을 깔끔한 원래 흰색/회색 톤으로 복구',
+          '⋯ 메뉴 PDF 눈 보호 필터에 아이보리(#FDF5E6 / #FAF0E6) 옵션 추가'
+        ]
+      },
+      {
+        version: '1.0.9',
+        date: '2026-12-28',
+        items: [
+          'Edge 스타일 표지(1p) 별도 표시 버튼 추가 — [1], [2·3], [26·27] 쌍 정렬 지원',
+          '라이트 모드 편안한 아이보리 배경(#FDF5E6/#FAF0E6) 적용 및 다크모드 글자색 대비 보강',
+          '캡처 안내 배너 플로팅화로 화면 흔들림 제거 · 캡처 창에서 Ctrl+C 즉시 복사 지원'
+        ]
+      },
       {
         version: '1.0.8',
         date: '2026-12-28',
@@ -6407,31 +6562,6 @@
         date: '2026-12-28',
         items: [
           '사이드바 · OMR · 단어장을 오버레이 드로어로 전환해 열거나 닫아도 PDF가 항상 화면 정중앙에 고정'
-        ]
-      },
-      {
-        version: '1.0.6',
-        date: '2026-12-28',
-        items: [
-          'PDF 열기 옆에 작은 Google Drive 백업 버튼 추가',
-          '선택/복사 모드에서 텍스트 레이어 우선순위 수정(글자 선택 정상 동작)',
-          '사이드바 닫힘 시 페이지 중앙 정렬·가로 스크롤 초기화 보정'
-        ]
-      },
-      {
-        version: '1.0.5',
-        date: '2026-12-28',
-        items: [
-          '고배율 확대 시 좌우·하단 맨끝까지 스크롤되지 않던 잘림 버그 수정 (safe center · max-content)',
-          '최종 코드 점검 및 플로팅 툴바 하단 스크롤 여백 확보'
-        ]
-      },
-      {
-        version: '1.0.4',
-        date: '2026-12-28',
-        items: [
-          '시안 A+C 적용: 초슬림 1줄 헤더(40px) + 하단 플로팅 알약형 툴바',
-          '집중(Zen) 모드 버튼 추가 — 메뉴 자동 숨김 + 상단 미니 타이머 알약'
         ]
       }
     ].slice(0, 5);
