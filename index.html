@@ -151,6 +151,94 @@
     #viewport.tool-select .overlay-canvas {
       pointer-events: none;
     }
+    .image-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      z-index: 2;
+      border-radius: 4px;
+    }
+    .pasted-img-wrap {
+      position: absolute;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      box-sizing: border-box;
+      border: 1.5px dashed transparent;
+      border-radius: 4px;
+    }
+    .pasted-img-wrap img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      border-radius: 3px;
+    }
+    #viewport.tool-select .image-layer {
+      z-index: 5;
+    }
+    #viewport.tool-select .pasted-img-wrap {
+      pointer-events: auto;
+      cursor: move;
+      border-color: rgba(37, 99, 235, 0.55);
+      background: rgba(255, 255, 255, 0.12);
+    }
+    #viewport.tool-select .pasted-img-wrap:hover,
+    #viewport.tool-select .pasted-img-wrap.is-selected {
+      border-color: #2563eb;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.22);
+    }
+    .pasted-img-resize,
+    .pasted-img-del {
+      display: none;
+      position: absolute;
+      z-index: 6;
+    }
+    #viewport.tool-select .pasted-img-wrap .pasted-img-resize,
+    #viewport.tool-select .pasted-img-wrap .pasted-img-del {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pasted-img-resize {
+      right: -6px;
+      bottom: -6px;
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      cursor: nwse-resize;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.3);
+    }
+    #imgContextMenu {
+      position: fixed;
+      z-index: 90;
+      min-width: 132px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+      padding: 4px;
+    }
+    #imgContextMenu button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #e11d48;
+      border-radius: 7px;
+      cursor: pointer;
+      text-align: left;
+    }
+    #imgContextMenu button:hover {
+      background: #fff1f2;
+    }
     #viewport.tool-select .text-layer {
       pointer-events: auto;
     }
@@ -453,6 +541,158 @@
       background: rgba(22, 163, 74, 0.14) !important;
       border-color: rgba(34, 197, 94, 0.35) !important;
     }
+    html.dark .bg-slate-50\/70,
+    html.dark .bg-slate-50\/60,
+    html.dark .bg-white\/60,
+    html.dark .bg-white\/70,
+    html.dark .bg-white\/80 {
+      background-color: #172033 !important;
+    }
+    html.dark .bg-blue-50,
+    html.dark .bg-blue-50\/70,
+    html.dark .bg-blue-50\/90 {
+      background-color: rgba(37, 99, 235, 0.16) !important;
+      border-color: rgba(59, 130, 246, 0.35) !important;
+    }
+    html.dark .bg-sky-50,
+    html.dark .bg-sky-50\/70 {
+      background-color: rgba(14, 165, 233, 0.15) !important;
+      border-color: rgba(56, 189, 248, 0.35) !important;
+    }
+    html.dark .bg-emerald-50,
+    html.dark .bg-emerald-50\/60,
+    html.dark .bg-emerald-50\/70,
+    html.dark .bg-emerald-50\/90 {
+      background-color: rgba(16, 185, 129, 0.14) !important;
+      border-color: rgba(52, 211, 153, 0.35) !important;
+    }
+    html.dark .bg-teal-50,
+    html.dark .bg-teal-50\/70 {
+      background-color: rgba(20, 184, 166, 0.14) !important;
+      border-color: rgba(45, 212, 191, 0.35) !important;
+    }
+    html.dark .bg-amber-50,
+    html.dark .bg-amber-100 {
+      background-color: rgba(245, 158, 11, 0.16) !important;
+      border-color: rgba(251, 191, 36, 0.35) !important;
+    }
+    html.dark .bg-rose-50,
+    html.dark .bg-rose-50\/70,
+    html.dark .bg-rose-50\/80 {
+      background-color: rgba(244, 63, 94, 0.15) !important;
+      border-color: rgba(251, 113, 133, 0.38) !important;
+    }
+    html.dark .bg-violet-50 {
+      background-color: rgba(139, 92, 246, 0.16) !important;
+      border-color: rgba(167, 139, 250, 0.35) !important;
+    }
+    html.dark .bg-indigo-50,
+    html.dark .bg-indigo-100 {
+      background-color: rgba(99, 102, 241, 0.18) !important;
+      border-color: rgba(129, 140, 248, 0.35) !important;
+    }
+    html.dark .text-blue-900,
+    html.dark .text-blue-800,
+    html.dark .text-blue-700 {
+      color: #93c5fd !important;
+    }
+    html.dark .text-sky-900,
+    html.dark .text-sky-800,
+    html.dark .text-sky-700 {
+      color: #7dd3fc !important;
+    }
+    html.dark .text-emerald-900,
+    html.dark .text-emerald-800,
+    html.dark .text-emerald-700,
+    html.dark .text-emerald-600 {
+      color: #6ee7b7 !important;
+    }
+    html.dark .text-teal-800,
+    html.dark .text-teal-700 {
+      color: #5eead4 !important;
+    }
+    html.dark .text-amber-800,
+    html.dark .text-amber-700,
+    html.dark .text-amber-600 {
+      color: #fcd34d !important;
+    }
+    html.dark .text-rose-700,
+    html.dark .text-rose-600 {
+      color: #fda4af !important;
+    }
+    html.dark .text-violet-700 {
+      color: #c4b5fd !important;
+    }
+    html.dark .text-indigo-700 {
+      color: #a5b4fc !important;
+    }
+    html.dark .border-blue-100,
+    html.dark .border-blue-200,
+    html.dark .border-blue-300 {
+      border-color: rgba(59, 130, 246, 0.38) !important;
+    }
+    html.dark .border-emerald-100,
+    html.dark .border-emerald-200 {
+      border-color: rgba(52, 211, 153, 0.35) !important;
+    }
+    html.dark .border-sky-100,
+    html.dark .border-sky-200 {
+      border-color: rgba(56, 189, 248, 0.35) !important;
+    }
+    html.dark .border-teal-200 {
+      border-color: rgba(45, 212, 191, 0.35) !important;
+    }
+    html.dark .border-rose-100,
+    html.dark .border-rose-200 {
+      border-color: rgba(251, 113, 133, 0.38) !important;
+    }
+    html.dark .border-amber-100,
+    html.dark .border-amber-200 {
+      border-color: rgba(251, 191, 36, 0.35) !important;
+    }
+    html.dark .hover\:bg-slate-100:hover,
+    html.dark .hover\:bg-slate-50:hover,
+    html.dark .hover\:bg-slate-50\/70:hover,
+    html.dark .hover\:bg-white\/60:hover,
+    html.dark .hover\:bg-white\/70:hover,
+    html.dark .hover\:bg-slate-200\/70:hover,
+    html.dark .hover\:bg-slate-200\/80:hover {
+      background-color: #1e293b !important;
+    }
+    html.dark .hover\:bg-sky-100:hover {
+      background-color: rgba(14, 165, 233, 0.24) !important;
+    }
+    html.dark .hover\:bg-emerald-100:hover {
+      background-color: rgba(16, 185, 129, 0.24) !important;
+    }
+    html.dark .hover\:bg-rose-100:hover {
+      background-color: rgba(244, 63, 94, 0.24) !important;
+    }
+    html.dark .hover\:bg-indigo-100:hover {
+      background-color: rgba(99, 102, 241, 0.24) !important;
+    }
+    html.dark #memoPanel,
+    html.dark #selectionPopover,
+    html.dark #imgContextMenu {
+      background-color: #111827 !important;
+      border-color: #334155 !important;
+      color: #e5e7eb !important;
+    }
+    html.dark #imgContextMenu button:hover {
+      background-color: rgba(244, 63, 94, 0.2) !important;
+    }
+    html.dark .pdf-stage {
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+    }
+    html.dark .sidebar-scroll::-webkit-scrollbar-thumb,
+    html.dark #viewport::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+    html.dark .sidebar-scroll::-webkit-scrollbar-track,
+    html.dark #viewport::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
 
     @media (max-width: 900px) {
       .hide-sm { display: none !important; }
@@ -612,7 +852,10 @@
 
         <div class="p-2.5 border-t border-slate-100 bg-slate-50 text-[11px] text-slate-500 flex items-center justify-between gap-2">
           <span class="truncate" id="storageStatusText">브라우저 자동 저장됨</span>
-          <button id="addYearQuickBtn" class="text-blue-600 hover:text-blue-700 font-semibold whitespace-nowrap cursor-pointer">+ PDF 추가</button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="addBlankPageBtn" type="button" class="text-emerald-700 hover:text-emerald-800 font-semibold whitespace-nowrap cursor-pointer" title="사진 복붙 · 그림메모용 빈 페이지 추가">+ 빈 페이지</button>
+            <button id="addYearQuickBtn" class="text-blue-600 hover:text-blue-700 font-semibold whitespace-nowrap cursor-pointer">+ PDF 추가</button>
+          </div>
         </div>
       </div>
 
@@ -1296,6 +1539,11 @@
 
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg toast whitespace-nowrap"></div>
+
+  <!-- Right-click context menu for pasted images -->
+  <div id="imgContextMenu" class="hidden">
+    <button type="button" id="imgCtxDeleteBtn">🗑 이미지 지우기</button>
+  </div>
 
   <!-- Lightweight Changelog Modal (max 5 recent versions) -->
   <div id="changelogModal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
@@ -2450,7 +2698,12 @@
       const cur = state.tool === 'text' ? 'text' : state.tool === 'eraser' ? 'cell' : state.tool === 'select' ? 'default' : 'crosshair';
       overlayCanvas.style.cursor = cur;
 
+      const imageLayerDiv = document.createElement('div');
+      imageLayerDiv.className = 'image-layer';
+      imageLayerDiv.dataset.page = String(pageNum);
+
       stage.appendChild(pdfCanvas);
+      stage.appendChild(imageLayerDiv);
       stage.appendChild(textLayerDiv);
       stage.appendChild(annotCanvas);
       stage.appendChild(overlayCanvas);
@@ -2467,6 +2720,7 @@
         cssH,
         stage,
         pdfCanvas,
+        imageLayerDiv,
         textLayerDiv,
         annotCanvas,
         overlayCanvas,
@@ -2633,6 +2887,39 @@
       }
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      if (doc.isBlank) {
+        const cssW = Math.round(794 * targetScale);
+        const cssH = Math.round(1123 * targetScale);
+        entry.baseW = 794;
+        entry.baseH = 1123;
+        entry.pdfCanvas.width = Math.round(cssW * dpr);
+        entry.pdfCanvas.height = Math.round(cssH * dpr);
+        entry.annotCanvas.width = Math.round(cssW * dpr);
+        entry.annotCanvas.height = Math.round(cssH * dpr);
+        entry.overlayCanvas.width = Math.round(cssW * dpr);
+        entry.overlayCanvas.height = Math.round(cssH * dpr);
+        entry.pdfCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        entry.annotCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        entry.overlayCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        syncEntryCanvasSizes(entry, cssW, cssH, dpr);
+        entry.pdfCtx.fillStyle = '#ffffff';
+        entry.pdfCtx.fillRect(0, 0, cssW, cssH);
+        const step = 24 * targetScale;
+        if (step >= 10) {
+          entry.pdfCtx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+          for (let gx = step; gx < cssW; gx += step) {
+            for (let gy = step; gy < cssH; gy += step) {
+              entry.pdfCtx.fillRect(gx, gy, 1.5, 1.5);
+            }
+          }
+        }
+        entry.textLayerDiv.innerHTML = '';
+        renderAnnotationsForPage(p);
+        entry._renderedScale = targetScale;
+        entry._renderedDocId = doc.id;
+        return;
+      }
 
       if (doc.isSample) {
         const cssW = Math.round(794 * targetScale);
@@ -2941,7 +3228,13 @@
       updateUndoRedoButtons();
       updateHeaderMeta();
 
-      if (doc.isSample) {
+      if (doc.isBlank) {
+        state.activePdf = null;
+        state.pageCount = Math.max(1, Number(doc.pageCount) || 1);
+        state.pageNum = Math.max(1, Math.min(state.pageCount, savedPage));
+        fitToWidth(false);
+        await renderCurrentPage(true);
+      } else if (doc.isSample) {
         state.activePdf = null;
         state.pageCount = 2;
         state.pageNum = Math.max(1, Math.min(state.pageCount, savedPage));
@@ -3093,6 +3386,98 @@
       ctx.closePath();
     }
 
+    function renderImageLayerForPage(pageNum, entry, list) {
+      if (!entry || !entry.imageLayerDiv) return;
+      const layer = entry.imageLayerDiv;
+      const w = entry.cssW || 794;
+      const h = entry.cssH || 1123;
+      layer.innerHTML = '';
+      list.forEach((item) => {
+        if (item.type !== 'image' || !item.dataUrl) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'pasted-img-wrap';
+        wrap.dataset.imgId = item.id;
+        wrap.style.left = (item.x * 100) + '%';
+        wrap.style.top = (item.y * 100) + '%';
+        wrap.style.width = (item.w * 100) + '%';
+        wrap.style.height = (item.h * 100) + '%';
+
+        const img = document.createElement('img');
+        img.src = item.dataUrl;
+        img.alt = '붙여넣은 이미지';
+        wrap.appendChild(img);
+
+        wrap.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          showImgContextMenu(e.clientX, e.clientY, pageNum, item.id);
+        });
+
+        const resizeHandle = document.createElement('div');
+        resizeHandle.className = 'pasted-img-resize';
+        resizeHandle.title = '크기 조절 (비율 유지)';
+        resizeHandle.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          const startX = e.clientX;
+          const startW = item.w * w;
+          const aspect = (item.h * h) / Math.max(1, item.w * w);
+          const origW = item.w;
+          const origH = item.h;
+          const onMove = (ev) => {
+            const nw = Math.max(36, Math.min(w * (1 - item.x), startW + (ev.clientX - startX)));
+            const nh = Math.min(h * (1 - item.y), nw * aspect);
+            item.w = nw / w;
+            item.h = nh / h;
+            wrap.style.width = (item.w * 100) + '%';
+            wrap.style.height = (item.h * 100) + '%';
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            if (Math.abs(item.w - origW) > 0.001 || Math.abs(item.h - origH) > 0.001) {
+              pushUndoSnapshot(pageNum);
+              persistState();
+            }
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+        wrap.appendChild(resizeHandle);
+
+        wrap.addEventListener('pointerdown', (e) => {
+          if (state.tool !== 'select') return;
+          if (e.target.closest('.pasted-img-resize') || e.target.closest('.pasted-img-del')) return;
+          e.stopPropagation();
+          e.preventDefault();
+          const startX = e.clientX;
+          const startY = e.clientY;
+          const origX = item.x;
+          const origY = item.y;
+          const onMove = (ev) => {
+            const dx = (ev.clientX - startX) / Math.max(1, entry.cssW || w);
+            const dy = (ev.clientY - startY) / Math.max(1, entry.cssH || h);
+            item.x = Math.max(0, Math.min(1 - item.w, origX + dx));
+            item.y = Math.max(0, Math.min(1 - item.h, origY + dy));
+            wrap.style.left = (item.x * 100) + '%';
+            wrap.style.top = (item.y * 100) + '%';
+          };
+          const onUp = () => {
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            if (Math.abs(item.x - origX) > 0.001 || Math.abs(item.y - origY) > 0.001) {
+              pushUndoSnapshot(pageNum);
+              persistState();
+            }
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+
+        layer.appendChild(wrap);
+      });
+    }
+
     function renderAnnotationsForPage(pageNum) {
       const entry = pageCanvases.get(pageNum);
       if (!entry) return;
@@ -3101,6 +3486,7 @@
       entry.annotCtx.clearRect(0, 0, w, h);
       const list = getPageAnnotations(state.activeDocId, pageNum);
       list.forEach((item) => drawAnnotationItem(entry.annotCtx, item, w, h));
+      renderImageLayerForPage(pageNum, entry, list);
     }
 
     function updatePageAnnotCount() {
@@ -3266,6 +3652,21 @@
       const canvas = entry.overlayCanvas;
       const octx = entry.overlayCtx;
       const pNum = entry.pageNum;
+
+      canvas.addEventListener('contextmenu', (e) => {
+        const pt = getNormPt(e, canvas);
+        const list = getPageAnnotations(state.activeDocId, pNum);
+        for (let i = list.length - 1; i >= 0; i--) {
+          const it = list[i];
+          if (it.type !== 'image') continue;
+          if (pt.x >= it.x && pt.x <= it.x + it.w && pt.y >= it.y && pt.y <= it.y + it.h) {
+            e.preventDefault();
+            e.stopPropagation();
+            showImgContextMenu(e.clientX, e.clientY, pNum, it.id);
+            return;
+          }
+        }
+      });
 
       canvas.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 && e.pointerType === 'mouse') return;
@@ -3580,6 +3981,23 @@
       octx.fillRect(0, 0, sw, sh);
 
       octx.drawImage(entry.pdfCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      // Composite pasted images right between PDF background and ink annotations (true screen capture!)
+      const pageList = getPageAnnotations(state.activeDocId, pageNum);
+      const imgLayer = entry.imageLayerDiv;
+      pageList.forEach((item) => {
+        if (item.type !== 'image' || !item.dataUrl) return;
+        const wrap = imgLayer && imgLayer.querySelector(`[data-img-id="${item.id}"]`);
+        const domImg = wrap && wrap.querySelector('img');
+        if (!domImg || !domImg.complete) return;
+        const ix = item.x * srcW - sx;
+        const iy = item.y * srcH - sy;
+        const iw = item.w * srcW;
+        const ih = item.h * srcH;
+        // Skip if outside crop rectangle
+        if (ix + iw <= 0 || iy + ih <= 0 || ix >= sw || iy >= sh) return;
+        octx.drawImage(domImg, ix, iy, iw, ih);
+      });
 
       const aw = entry.annotCanvas.width;
       const ah = entry.annotCanvas.height;
@@ -5562,8 +5980,163 @@
     }
 
     // App Version & Changelog (strictly capped at 5 latest entries; 1.0.9 -> 1.1.0)
-    const APP_VERSION = '1.0.1';
+    // Blank page creator & Ctrl+V pasted image support (lightweight, stays local — not synced to Drive JSON)
+    function compressPastedImage(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1200;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const tw = Math.max(1, Math.round(img.width * scale));
+            const th = Math.max(1, Math.round(img.height * scale));
+            const c = document.createElement('canvas');
+            c.width = tw;
+            c.height = th;
+            const cx = c.getContext('2d');
+            cx.fillStyle = '#ffffff';
+            cx.fillRect(0, 0, tw, th);
+            cx.drawImage(img, 0, 0, tw, th);
+            const dataUrl = c.toDataURL('image/jpeg', 0.85);
+            resolve({ dataUrl, naturalW: tw, naturalH: th });
+          };
+          img.onerror = () => resolve(null);
+          img.src = reader.result;
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.addEventListener('paste', async (e) => {
+      const tag = document.activeElement ? document.activeElement.tagName : '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if (!state.activeDocId) return;
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      let imgFile = null;
+      for (const it of items) {
+        if (it.type && it.type.startsWith('image/')) {
+          imgFile = it.getAsFile();
+          break;
+        }
+      }
+      if (!imgFile) return;
+      e.preventDefault();
+      const res = await compressPastedImage(imgFile);
+      if (!res || !res.dataUrl) {
+        showToast('이미지를 붙여넣지 못했습니다.');
+        return;
+      }
+      const pNum = Math.max(1, state.pageNum || 1);
+      const entry = pageCanvases.get(pNum);
+      const pageW = (entry && entry.baseW) || state.baseWidth || 794;
+      const pageH = (entry && entry.baseH) || state.baseHeight || 1123;
+      const targetW = Math.min(0.65, Math.max(0.22, res.naturalW / pageW));
+      const targetH = Math.min(0.75, (targetW * pageW * (res.naturalH / Math.max(1, res.naturalW))) / pageH);
+
+      const list = getPageAnnotations(state.activeDocId, pNum);
+      pushUndoSnapshot(pNum);
+      list.push({
+        id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        type: 'image',
+        x: Math.max(0.05, (1 - targetW) / 2),
+        y: Math.max(0.08, Math.min(0.75, 0.14)),
+        w: targetW,
+        h: targetH,
+        dataUrl: res.dataUrl
+      });
+      setTool('select');
+      persistState();
+      renderAnnotationsForPage(pNum);
+      updatePageAnnotCount();
+      showToast('이미지 붙여넣기 완료! 드래그해 이동·크기 조절 후 펜으로 필기하세요.');
+    });
+
+    const addBlankBtn = $('addBlankPageBtn');
+    if (addBlankBtn) {
+      addBlankBtn.addEventListener('click', async () => {
+        const now = Date.now();
+        const id = 'blank_' + now;
+        const year = new Date().getFullYear();
+        state.docs.unshift({
+          id,
+          title: `빈 그림메모 (${new Date().toLocaleDateString('ko-KR')})`,
+          year,
+          session: '제1회',
+          section: '독해',
+          note: 'Ctrl+V로 사진 붙여넣기 · 자유 필기',
+          isSample: false,
+          isBlank: true,
+          size: 0,
+          pageCount: 1,
+          createdAt: now
+        });
+        persistState();
+        renderLibrary();
+        await openDocById(id);
+        showToast('빈 그림메모 페이지를 추가했습니다! Ctrl+V로 사진을 붙여넣어 보세요.');
+      });
+    }
+
+    let _ctxImgTarget = null; // { pageNum, id }
+    function hideImgContextMenu() {
+      const menu = $('imgContextMenu');
+      if (menu) menu.classList.add('hidden');
+      _ctxImgTarget = null;
+    }
+    function showImgContextMenu(clientX, clientY, pageNum, imgId) {
+      const menu = $('imgContextMenu');
+      if (!menu) return;
+      _ctxImgTarget = { pageNum, id: imgId };
+      menu.style.left = Math.min(window.innerWidth - 148, Math.max(8, clientX)) + 'px';
+      menu.style.top = Math.min(window.innerHeight - 52, Math.max(8, clientY)) + 'px';
+      menu.classList.remove('hidden');
+    }
+    const imgCtxDelBtn = $('imgCtxDeleteBtn');
+    if (imgCtxDelBtn) {
+      imgCtxDelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!_ctxImgTarget) return;
+        const { pageNum, id } = _ctxImgTarget;
+        pushUndoSnapshot(pageNum);
+        const arr = getPageAnnotations(state.activeDocId, pageNum);
+        const idx = arr.findIndex((a) => a.id === id);
+        if (idx >= 0) arr.splice(idx, 1);
+        hideImgContextMenu();
+        persistState();
+        renderAnnotationsForPage(pageNum);
+        updatePageAnnotCount();
+        showToast('이미지를 지웠습니다.');
+      });
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#imgContextMenu')) hideImgContextMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') hideImgContextMenu();
+    });
+
+    const APP_VERSION = '1.0.3';
     const APP_CHANGELOG = [
+      {
+        version: '1.0.3',
+        date: '2026-12-28',
+        items: [
+          '지우개로 복붙 이미지가 지워지지 않도록 보호 (우클릭 → 이미지 지우기만 지원)',
+          '영역 캡처 시 복붙한 사진과 위 필기까지 화면 그대로 함께 캡처',
+          '다크모드 밝은 박스·호버 플래시·글자 대비 전면 정리'
+        ]
+      },
+      {
+        version: '1.0.2',
+        date: '2026-12-28',
+        items: [
+          'Ctrl+V로 페이지에 사진 붙여넣기 · 이동 · 크기 조절 · 삭제(×) 지원',
+          '왼쪽 하단 + 빈 페이지 버튼 추가 (모눈종이 그림메모 노트)',
+          '붙여넣은 이미지 위에 펜 · 형광펜으로 자유롭게 필기 가능'
+        ]
+      },
       {
         version: '1.0.1',
         date: '2026-12-28',
