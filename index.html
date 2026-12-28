@@ -1388,8 +1388,22 @@
         <img id="shotPreviewImg" alt="캡처 미리보기" class="max-w-full max-h-[55vh] rounded-lg shadow-md border border-slate-200 bg-white" />
       </div>
       <div class="px-5 py-3.5 border-t border-slate-100 space-y-2.5 shrink-0">
+        <div id="shotOcrBox" class="hidden p-2.5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-1.5">
+          <div class="flex items-center justify-between text-[11px]">
+            <span id="shotOcrStatus" class="font-semibold text-sky-800">일본어 인식 준비 중...</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="shotOcrCopyBtn" class="h-6 px-2 rounded border border-sky-200 bg-white hover:bg-sky-100 text-sky-700 text-[10px] font-semibold cursor-pointer">텍스트 복사</button>
+              <button type="button" id="shotOcrToMemoBtn" class="h-6 px-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-semibold cursor-pointer">단어장에 추가</button>
+            </div>
+          </div>
+          <textarea id="shotOcrText" rows="2" class="jp-text w-full text-xs p-2 rounded-lg border border-sky-200 bg-white focus:outline-none focus:border-sky-400 resize-y" placeholder="인식된 일본어 텍스트가 여기에 표시됩니다."></textarea>
+        </div>
         <input id="shotMemoInput" type="text" placeholder="오답 메모 또는 단어 정리 (예: 〜にほかならない = ~에 다름없다)" class="w-full h-9 px-3 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-blue-400" />
         <div class="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" id="runShotOcrBtn" class="h-8 px-3 rounded-lg text-xs font-semibold border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 inline-flex items-center gap-1.5 cursor-pointer" title="처음 실행 시에만 OCR 엔진을 불러옵니다 (평소 렉 없음)">
+            <i data-lucide="scan-text" class="w-3.5 h-3.5"></i>
+            <span>일본어 글자 읽기</span>
+          </button>
           <button id="copyShotBtn" class="h-8 px-3 rounded-lg text-xs font-semibold border border-slate-200 hover:bg-slate-50 text-slate-700 inline-flex items-center gap-1.5 cursor-pointer">
             <i data-lucide="copy" class="w-3.5 h-3.5"></i>
             <span>클립보드 복사</span>
@@ -4164,6 +4178,10 @@
       els.shotPreviewImg.src = dataUrl;
       els.shotDimBadge.textContent = `${sw} × ${sh}px`;
       els.shotMemoInput.value = '';
+      const ocrBox = $('shotOcrBox');
+      const ocrText = $('shotOcrText');
+      if (ocrBox) ocrBox.classList.add('hidden');
+      if (ocrText) ocrText.value = '';
       els.screenshotModal.classList.remove('hidden');
       if (!keepTool) setTool(state.prevTool || 'pen');
     }
@@ -6290,8 +6308,100 @@
       if (zt && td) zt.textContent = td.textContent;
     }, 500);
 
-    const APP_VERSION = '1.0.7';
+    // Lazy Japanese OCR for scanned PDFs (loaded ONLY when user clicks "일본어 글자 읽기" — zero boot lag!)
+    let _tesseractLoadPromise = null;
+    function loadTesseractLazy() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (_tesseractLoadPromise) return _tesseractLoadPromise;
+      _tesseractLoadPromise = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+        s.async = true;
+        s.onload = () => window.Tesseract ? resolve(window.Tesseract) : reject(new Error('Tesseract missing'));
+        s.onerror = () => { _tesseractLoadPromise = null; reject(new Error('OCR script load failed')); };
+        document.head.appendChild(s);
+      });
+      return _tesseractLoadPromise;
+    }
+
+    const runShotOcrBtn = $('runShotOcrBtn');
+    if (runShotOcrBtn) {
+      runShotOcrBtn.addEventListener('click', async () => {
+        const imgUrl = state.pendingShotDataUrl;
+        if (!imgUrl) { showToast('캡처된 이미지가 없습니다.'); return; }
+        const box = $('shotOcrBox');
+        const statusEl = $('shotOcrStatus');
+        const outEl = $('shotOcrText');
+        box.classList.remove('hidden');
+        outEl.value = '';
+        runShotOcrBtn.disabled = true;
+        try {
+          statusEl.textContent = 'OCR 엔진 불러오는 중 (최초 1회)...';
+          const T = await loadTesseractLazy();
+          statusEl.textContent = '일본어 글자 인식 중...';
+          const res = await T.recognize(imgUrl, 'jpn', {
+            logger: (m) => {
+              if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                statusEl.textContent = `일본어 인식 중... ${Math.round(m.progress * 100)}%`;
+              }
+            }
+          });
+          const raw = (res && res.data && res.data.text) ? res.data.text : '';
+          // Tidy unnecessary spaces between Japanese characters while preserving line breaks
+          const cleaned = raw
+            .split('\n')
+            .map((line) => line.trim().replace(/([\u3000-\u9fff\uff00-\uffef])\s+([\u3000-\u9fff\uff00-\uffef])/g, '$1$2'))
+            .filter(Boolean)
+            .join('\n');
+          outEl.value = cleaned;
+          statusEl.textContent = cleaned ? '인식 완료! 필요하면 수정 후 단어장에 추가하세요.' : '인식된 글자가 없습니다. 영역을 더 선명하게 캡처해 보세요.';
+        } catch (err) {
+          statusEl.textContent = 'OCR 실행 실패: 인터넷 연결을 확인하고 다시 시도해 주세요.';
+        } finally {
+          runShotOcrBtn.disabled = false;
+        }
+      });
+    }
+
+    const shotOcrCopyBtn = $('shotOcrCopyBtn');
+    if (shotOcrCopyBtn) {
+      shotOcrCopyBtn.addEventListener('click', async () => {
+        const text = ($('shotOcrText').value || '').trim();
+        if (!text) { showToast('복사할 텍스트가 없습니다.'); return; }
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('인식된 일본어 텍스트를 복사했습니다.');
+        } catch (e) {
+          showToast('복사에 실패했습니다. 직접 선택해 Ctrl+C 하세요.');
+        }
+      });
+    }
+
+    const shotOcrToMemoBtn = $('shotOcrToMemoBtn');
+    if (shotOcrToMemoBtn) {
+      shotOcrToMemoBtn.addEventListener('click', () => {
+        const text = ($('shotOcrText').value || '').trim();
+        if (!text) { showToast('추가할 텍스트가 없습니다.'); return; }
+        if (typeof memoText !== 'undefined' && memoText) {
+          memoText.value = (memoText.value.trimEnd() + '\n' + text).trimStart() + '\n';
+          saveMemo();
+          showMemo(true);
+          memoText.scrollTop = memoText.scrollHeight;
+          showToast('인식된 텍스트를 단어장에 추가했습니다!');
+        }
+      });
+    }
+
+    const APP_VERSION = '1.0.8';
     const APP_CHANGELOG = [
+      {
+        version: '1.0.8',
+        date: '2026-12-28',
+        items: [
+          '영역 캡처 창에 지연 로딩 일본어 OCR(일본어 글자 읽기) 추가 — 스캔본 PDF에서 텍스트 추출',
+          '추출된 텍스트 바로 복사 · 오른쪽 단어장 원클릭 추가 지원 (평소 로딩 렉 없음)'
+        ]
+      },
       {
         version: '1.0.7',
         date: '2026-12-28',
@@ -6322,15 +6432,6 @@
         items: [
           '시안 A+C 적용: 초슬림 1줄 헤더(40px) + 하단 플로팅 알약형 툴바',
           '집중(Zen) 모드 버튼 추가 — 메뉴 자동 숨김 + 상단 미니 타이머 알약'
-        ]
-      },
-      {
-        version: '1.0.3',
-        date: '2026-12-28',
-        items: [
-          '지우개로 복붙 이미지가 지워지지 않도록 보호 (우클릭 → 이미지 지우기만 지원)',
-          '영역 캡처 시 복붙한 사진과 위 필기까지 화면 그대로 함께 캡처',
-          '다크모드 밝은 박스·호버 플래시·글자 대비 전면 정리'
         ]
       }
     ].slice(0, 5);
