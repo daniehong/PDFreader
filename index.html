@@ -558,6 +558,10 @@
             <i data-lucide="archive" class="w-3.5 h-3.5 text-slate-500"></i>
             <span>백업 · 복원</span>
           </button>
+          <div class="mt-1 pt-1 border-t border-slate-100 px-3 flex items-center justify-between">
+            <span class="text-[10px] text-slate-400">버전</span>
+            <button type="button" id="appVersionBtn" class="text-[10px] font-mono text-slate-400 hover:text-blue-600 hover:underline cursor-pointer" title="업데이트 로그 보기">v1.0.0</button>
+          </div>
         </div>
       </div>
     </div>
@@ -817,6 +821,11 @@
         <div class="grid grid-cols-2 gap-1 bg-slate-100 p-0.5 rounded-lg">
           <button id="omrModeSolveBtn" class="h-7 rounded-md text-[11px] font-semibold bg-white text-blue-700 shadow-sm cursor-pointer">내 답안 체크</button>
           <button id="omrModeKeyBtn" class="h-7 rounded-md text-[11px] font-medium text-slate-600 hover:bg-white/60 cursor-pointer">정답지 입력</button>
+        </div>
+        <div class="grid grid-cols-3 gap-1 bg-slate-100 p-0.5 rounded-lg" id="omrSectionTabs">
+          <button type="button" class="omr-sec-tab h-6 rounded-md text-[11px] font-semibold bg-white text-blue-700 shadow-sm cursor-pointer" data-sec="독해">독해</button>
+          <button type="button" class="omr-sec-tab h-6 rounded-md text-[11px] font-medium text-slate-600 hover:bg-white/60 cursor-pointer" data-sec="청독해">청독해</button>
+          <button type="button" class="omr-sec-tab h-6 rounded-md text-[11px] font-medium text-slate-600 hover:bg-white/60 cursor-pointer" data-sec="청해">청해</button>
         </div>
 
         <div class="flex items-center justify-between gap-1.5 text-[11px]">
@@ -1288,6 +1297,25 @@
   <!-- Toast Notification -->
   <div id="toast" class="hidden fixed bottom-10 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-medium shadow-lg toast whitespace-nowrap"></div>
 
+  <!-- Lightweight Changelog Modal (max 5 recent versions) -->
+  <div id="changelogModal" class="hidden fixed inset-0 bg-slate-900/45 backdrop-blur-[1px] z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm border border-slate-200 overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold text-slate-900">업데이트 로그</span>
+          <span id="changelogCurrentVersion" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100">v1.0.0</span>
+        </div>
+        <button type="button" id="closeChangelogModalBtn" class="p-1 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer" title="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="changelogList" class="p-4 space-y-2.5 max-h-[60vh] overflow-y-auto sidebar-scroll text-xs"></div>
+      <div class="px-4 py-2 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 text-right">
+        최근 5개 버전만 보관됩니다 (1.0.9 → 1.1.0)
+      </div>
+    </div>
+  </div>
+
   <script>
     // Configure PDF.js worker
     if (window.pdfjsLib) {
@@ -1351,6 +1379,7 @@
       scoreHistory: [],    // { id, docId, docTitle, year, session, section, correct, wrong, blank, total, pct, elapsedSec, createdAt }
       lastPages: {},       // { [docId]: pageNum }
       omrMode: 'solve',    // 'solve' | 'key'
+      omrSection: null,    // '독해' | '청독해' | '청해' | null (doc default)
       omrHideKey: false,
       omrOnlyWrong: false,
       darkMode: false,
@@ -2878,6 +2907,7 @@
 
       clearTimeout(zoomRerenderTimer);
       state.activeDocId = doc.id;
+      state.omrSection = null;
       const savedPage = Number(state.lastPages[doc.id]) || 1;
       state.pageNum = savedPage;
       state.undoStack = [];
@@ -3965,9 +3995,13 @@
           omrByKey[k].keys = { ...(entry.keys || {}) };
         }
       });
-      Object.entries(state.omr || {}).forEach(([docId, val]) => {
-        const doc = state.docs.find((d) => d.id === docId);
-        const yKey = getDocYearKey(doc);
+      Object.entries(state.omr || {}).forEach(([storageKey, val]) => {
+        const sepIdx = storageKey.indexOf('::');
+        const baseDocId = sepIdx >= 0 ? storageKey.slice(0, sepIdx) : storageKey;
+        const secOverride = sepIdx >= 0 ? storageKey.slice(sepIdx + 2) : null;
+        const doc = state.docs.find((d) => d.id === baseDocId);
+        const sec = secOverride || (doc ? doc.section : '');
+        const yKey = (doc && sec) ? `${doc.year || ''}-${doc.session || ''}-${sec}` : '';
         if (yKey && val) {
           omrByKey[yKey] = {
             ...val,
@@ -4141,26 +4175,31 @@
         const hasKeys = (o) => o && Object.keys(o.keys || {}).length > 0;
 
         state.docs.forEach((doc) => {
-          const yKey = getDocYearKey(doc);
-          const fromKey = yKey ? cache[yKey] : null;
-          const fromId = data.omr && data.omr[doc.id];
-          const fromTitleOrSize = Array.isArray(data.docs)
-            ? (() => {
-                const hit = data.docs.find((od) => (od.size && doc.size && od.size === doc.size) || (od.title && od.title === doc.title));
-                return hit && data.omr ? data.omr[hit.id] : null;
-              })()
-            : null;
-          const best = fromId || fromTitleOrSize || fromKey;
-          if (best && (hasAnswers(best) || hasKeys(best) || Object.keys(best.memos || {}).length > 0)) {
-            state.omr[doc.id] = {
-              count: Number(best.count) || 20,
-              keys: { ...(best.keys || {}) },
-              answers: { ...(best.answers || {}) },
-              memos: { ...(best.memos || {}) },
-              graded: Boolean(best.graded)
-            };
-            matchedCount++;
-          }
+          ['독해', '청독해', '청해'].forEach((sec) => {
+            const storageKey = (sec === doc.section) ? doc.id : `${doc.id}::${sec}`;
+            const yKey = `${doc.year || ''}-${doc.session || ''}-${sec}`;
+            const fromKey = yKey ? cache[yKey] : null;
+            const fromId = data.omr && data.omr[storageKey];
+            const fromTitleOrSize = (sec === doc.section && Array.isArray(data.docs))
+              ? (() => {
+                  const hit = data.docs.find((od) => (od.size && doc.size && od.size === doc.size) || (od.title && od.title === doc.title));
+                  return hit && data.omr ? data.omr[hit.id] : null;
+                })()
+              : null;
+            const best = fromId || fromTitleOrSize || fromKey;
+            if (best && (hasAnswers(best) || hasKeys(best) || Object.keys(best.memos || {}).length > 0)) {
+              const pre = (typeof PRELOADED_ANSWER_KEYS !== 'undefined' && PRELOADED_ANSWER_KEYS[yKey]) ? PRELOADED_ANSWER_KEYS[yKey] : null;
+              const defCnt = sec === '청해' ? 27 : sec === '청독해' ? 12 : sec === '독해' ? 25 : 20;
+              state.omr[storageKey] = {
+                count: Number(best.count) || (pre && pre.count) || defCnt,
+                keys: { ...((pre && pre.keys) || {}), ...(best.keys || {}) },
+                answers: { ...(best.answers || {}) },
+                memos: { ...(best.memos || {}) },
+                graded: Boolean(best.graded)
+              };
+              if (sec === doc.section) matchedCount++;
+            }
+          });
         });
 
         // Keep unmatched raw OMR IDs harmlessly? No, keep local state super clean.
@@ -4786,25 +4825,42 @@
     });
 
     // ================= OMR Answer Sheet & Auto-Grading =================
-    function findPreloadedKeys(doc) {
+    function getActiveOmrSection(doc = getActiveDoc()) {
+      if (state.omrSection && ['독해', '청독해', '청해'].includes(state.omrSection)) return state.omrSection;
+      if (doc && ['독해', '청독해', '청해'].includes(doc.section)) return doc.section;
+      return '독해';
+    }
+
+    function getOmrStorageKey(docId = state.activeDocId, secOverride = null) {
+      if (!docId) return '';
+      const doc = state.docs.find((d) => d.id === docId);
+      const sec = secOverride || getActiveOmrSection(doc);
+      if (doc && sec === doc.section) return docId;
+      return `${docId}::${sec}`;
+    }
+
+    function findPreloadedKeys(doc, secOverride = null) {
       if (!doc) return null;
-      const k = `${doc.year}-${doc.session}-${doc.section}`;
+      const sec = secOverride || getActiveOmrSection(doc);
+      const k = `${doc.year}-${doc.session}-${sec}`;
       return PRELOADED_ANSWER_KEYS[k] ? { ...PRELOADED_ANSWER_KEYS[k].keys } : null;
     }
 
-    function ensureOmrData(docId = state.activeDocId) {
+    function ensureOmrData(docId = state.activeDocId, secOverride = null) {
       if (!docId) {
         return { count: 20, keys: {}, answers: {}, memos: {}, graded: false };
       }
-      if (!state.omr[docId]) {
-        const doc = state.docs.find((d) => d.id === docId);
-        const yKey = (typeof getDocYearKey === 'function') ? getDocYearKey(doc) : '';
+      const doc = state.docs.find((d) => d.id === docId);
+      const sec = secOverride || getActiveOmrSection(doc);
+      const storageKey = getOmrStorageKey(docId, sec);
+      if (!state.omr[storageKey]) {
+        const yKey = doc ? `${doc.year || ''}-${doc.session || ''}-${sec}` : '';
         const cached = (yKey && typeof loadOmrByKeyCache === 'function') ? loadOmrByKeyCache()[yKey] : null;
         const preEntry = (yKey && PRELOADED_ANSWER_KEYS[yKey]) ? PRELOADED_ANSWER_KEYS[yKey] : null;
-        const defaultCount = docId === SAMPLE_DOC_ID ? 5 : (preEntry && preEntry.count ? preEntry.count : (doc && doc.section === '청해' ? 27 : doc && doc.section === '청독해' ? 12 : doc && doc.section === '독해' ? 25 : 20));
+        const defaultCount = (docId === SAMPLE_DOC_ID && sec === '독해') ? 5 : (preEntry && preEntry.count ? preEntry.count : (sec === '청해' ? 27 : sec === '청독해' ? 12 : sec === '독해' ? 25 : 20));
         if (cached && (Object.keys(cached.answers || {}).length > 0 || Object.keys(cached.keys || {}).length > 0 || Object.keys(cached.memos || {}).length > 0)) {
           const mergedKeys = { ...((preEntry && preEntry.keys) || {}), ...(cached.keys || {}) };
-          state.omr[docId] = {
+          state.omr[storageKey] = {
             count: Number(cached.count) || defaultCount,
             keys: mergedKeys,
             answers: { ...(cached.answers || {}) },
@@ -4812,8 +4868,8 @@
             graded: Boolean(cached.graded)
           };
         } else {
-          const preloaded = findPreloadedKeys(doc) || (docId === SAMPLE_DOC_ID ? { 1: 3 } : {});
-          state.omr[docId] = {
+          const preloaded = findPreloadedKeys(doc, sec) || ((docId === SAMPLE_DOC_ID && sec === '독해') ? { 1: 3 } : {});
+          state.omr[storageKey] = {
             count: defaultCount,
             keys: preloaded,
             answers: {},
@@ -4822,7 +4878,7 @@
           };
         }
       }
-      const d = state.omr[docId];
+      const d = state.omr[storageKey];
       if (!d.keys) d.keys = {};
       if (!d.answers) d.answers = {};
       if (!d.memos) d.memos = {};
@@ -4882,15 +4938,28 @@
     }
 
     function renderOmr() {
+      const activeSec = getActiveOmrSection();
+      document.querySelectorAll('.omr-sec-tab').forEach((btn) => {
+        const isActive = btn.dataset.sec === activeSec;
+        btn.classList.toggle('bg-white', isActive);
+        btn.classList.toggle('text-blue-700', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('font-semibold', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+        btn.classList.toggle('font-medium', !isActive);
+      });
+
       const data = ensureOmrData();
+      const startQ = (activeSec === '청해' && data.count >= 13) ? 13 : 1;
+      const totalQ = Math.max(1, data.count - startQ + 1);
       $('omrCountInput').value = String(data.count);
       const isKeyMode = state.omrMode === 'key';
       $('omrKeyBulkBox').classList.toggle('hidden', !isKeyMode);
       $('omrHideKeyToggle').checked = Boolean(state.omrHideKey);
       $('omrOnlyWrongToggle').checked = Boolean(state.omrOnlyWrong);
 
-      const keyCount = Object.keys(data.keys).filter((k) => Number(k) <= data.count && data.keys[k]).length;
-      $('omrKeyStatusText').textContent = `입력된 정답: ${keyCount} / ${data.count}개`;
+      const keyCount = Object.keys(data.keys).filter((k) => Number(k) >= startQ && Number(k) <= data.count && data.keys[k]).length;
+      $('omrKeyStatusText').textContent = `입력된 정답: ${keyCount} / ${totalQ}개`;
 
       // Result Card
       if (data.graded) {
@@ -4909,7 +4978,7 @@
 
       // Render Rows
       const rows = [];
-      for (let q = 1; q <= data.count; q++) {
+      for (let q = startQ; q <= data.count; q++) {
         const ans = data.answers[q];
         const key = data.keys[q];
         const memo = data.memos[q] || '';
@@ -5008,6 +5077,13 @@
     });
     $('closeOmrBtn').addEventListener('click', () => $('omrPanel').classList.add('hidden'));
     $('omrOpenHistoryBtn').addEventListener('click', () => openHistoryModal());
+
+    document.querySelectorAll('.omr-sec-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.omrSection = btn.dataset.sec;
+        renderOmr();
+      });
+    });
 
     $('omrModeSolveBtn').addEventListener('click', () => {
       state.omrMode = 'solve';
@@ -5457,7 +5533,52 @@
       await openDocById(state.activeDocId);
     }
 
+    // App Version & Changelog (strictly capped at 5 latest entries; 1.0.9 -> 1.1.0)
+    const APP_VERSION = '1.0.0';
+    const APP_CHANGELOG = [
+      {
+        version: '1.0.0',
+        date: '2026-12-28',
+        items: [
+          'OMR 독해 · 청독해(1~12) · 청해(13~27) 3개 영역 탭 추가',
+          'PDF 지연 렌더링 & 제자리 확대로 로딩·확대 렉 개선',
+          '초경량 Google Drive 동기화(eju-study-lite.json) 및 10회분 정답지 내장',
+          '지우개 글자 선택 버그 수정 · 연습문제(샘플) 삭제 지원'
+        ]
+      }
+    ].slice(0, 5);
+
+    (function initChangelog() {
+      const btn = $('appVersionBtn');
+      const modal = $('changelogModal');
+      const list = $('changelogList');
+      const badge = $('changelogCurrentVersion');
+      if (btn) btn.textContent = 'v' + APP_VERSION;
+      if (badge) badge.textContent = 'v' + APP_VERSION;
+      if (btn && modal && list) {
+        btn.addEventListener('click', () => {
+          list.innerHTML = APP_CHANGELOG.slice(0, 5).map((entry) => `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-mono font-bold text-blue-700 text-[11px]">v${escapeHtml(entry.version)}</span>
+                <span class="text-[10px] text-slate-400">${escapeHtml(entry.date)}</span>
+              </div>
+              <ul class="list-disc list-inside space-y-0.5 text-[11px] text-slate-700 leading-snug">
+                ${entry.items.map((it) => `<li>${escapeHtml(it)}</li>`).join('')}
+              </ul>
+            </div>`).join('');
+          modal.classList.remove('hidden');
+          const dd = $('moreMenuDropdown'); if (dd) dd.classList.add('hidden');
+          if (window.lucide) window.lucide.createIcons();
+        });
+      }
+      const closeBtn = $('closeChangelogModalBtn');
+      if (closeBtn && modal) closeBtn.addEventListener('click', () => modal.classList.add('hidden'));
+      if (modal) modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.add('hidden'); });
+    })();
+
     init();
   </script>
+
 </body>
 </html>
