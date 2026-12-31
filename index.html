@@ -1960,6 +1960,7 @@
       omr: {},             // { [docId]: { count, keys: { [q]: ans }, answers: { [q]: ans }, memos: { [q]: text }, graded: bool } }
       scoreHistory: [],    // { id, docId, docTitle, year, session, section, correct, wrong, blank, total, pct, elapsedSec, createdAt }
       lastPages: {},       // { [docId]: pageNum }
+      memosByDoc: {},      // { [docId]: memoString }
       omrMode: 'solve',    // 'solve' | 'key'
       omrSection: null,    // '독해' | '청독해' | '청해' | null (doc default)
       omrHideKey: false,
@@ -1987,7 +1988,7 @@
         baseElapsedSec: 0,
         endAtMs: null
       },
-      activeDocId: SAMPLE_DOC_ID,
+      activeDocId: '',
       activePdf: null,     // pdfjs PDFDocumentProxy
       pageNum: 1,
       pageCount: 2,
@@ -2164,9 +2165,13 @@
     }
 
     // Confirm Modal
-    function askConfirm(title, message, onOk) {
+    function askConfirm(title, message, onOk, okLabel = '삭제', danger = true) {
       els.confirmTitle.textContent = title;
       els.confirmMessage.textContent = message;
+      els.confirmOkBtn.textContent = okLabel;
+      els.confirmOkBtn.className = danger
+        ? 'h-8 px-3.5 rounded-lg text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+        : 'h-8 px-3.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer';
       state.confirmCallback = onOk;
       els.confirmModal.classList.remove('hidden');
     }
@@ -2435,6 +2440,7 @@
           omr: state.omr,
           scoreHistory: state.scoreHistory,
           lastPages: state.lastPages,
+          memosByDoc: state.memosByDoc,
           darkMode: state.darkMode,
           pdfFilterMode: state.pdfFilterMode,
           viewMode: state.viewMode,
@@ -2503,6 +2509,7 @@
         if (parsed.omr && typeof parsed.omr === 'object') state.omr = parsed.omr;
         if (Array.isArray(parsed.scoreHistory)) state.scoreHistory = parsed.scoreHistory;
         if (parsed.lastPages && typeof parsed.lastPages === 'object') state.lastPages = parsed.lastPages;
+        if (parsed.memosByDoc && typeof parsed.memosByDoc === 'object') state.memosByDoc = parsed.memosByDoc;
         if (typeof parsed.darkMode === 'boolean') state.darkMode = parsed.darkMode;
         if (['none', 'ivory', 'dim', 'sepia', 'invert'].includes(parsed.pdfFilterMode)) state.pdfFilterMode = parsed.pdfFilterMode;
         if (parsed.viewMode === 'continuous' || parsed.viewMode === 'spread') state.viewMode = parsed.viewMode;
@@ -2521,21 +2528,9 @@
     }
 
     function ensureSampleDoc() {
-      if (state.sampleDeleted) return;
-      if (!state.docs.some((d) => d.id === SAMPLE_DOC_ID)) {
-        state.docs.unshift({
-          id: SAMPLE_DOC_ID,
-          title: 'EJU 일본어 연습 페이지 (샘플)',
-          year: 2026,
-          session: '제1회',
-          section: '독해',
-          note: '형광펜·밑줄·영역 캡처를 바로 연습해 보세요.',
-          isSample: true,
-          size: 0,
-          pageCount: 2,
-          createdAt: Date.now()
-        });
-      }
+      // 연습용 샘플은 더 이상 만들지 않고, 예전에 저장된 것도 목록에서 제거
+      state.docs = state.docs.filter((d) => d.id !== SAMPLE_DOC_ID && !d.isSample);
+      if (state.activeDocId === SAMPLE_DOC_ID) state.activeDocId = state.docs[0] ? state.docs[0].id : '';
     }
 
     function renderEmptyViewerState() {
@@ -2596,7 +2591,11 @@
         els.yearFilterSelect.value = curDocYear;
       }
 
-      const scrapYears = [...new Set(state.scraps.map((s) => Number(s.year)))].sort((a, b) => b - a);
+      const activeDocForScrap = typeof getActiveDoc === 'function' ? getActiveDoc() : null;
+      const scrapYears = [...new Set([
+        ...state.scraps.map((s) => Number(s.year)),
+        ...(activeDocForScrap && activeDocForScrap.year ? [Number(activeDocForScrap.year)] : [])
+      ].filter(Boolean))].sort((a, b) => b - a);
       const curScrapYear = els.scrapYearFilter.value;
       els.scrapYearFilter.innerHTML = '<option value="all">전체 연도 스크랩</option>' +
         scrapYears.map((y) => `<option value="${y}">${y}년 (${state.scraps.filter((s) => Number(s.year) === y).length})</option>`).join('');
@@ -3746,6 +3745,12 @@
         }, 60);
       }
       persistState();
+      if (typeof syncMemoForActiveDoc === 'function') syncMemoForActiveDoc();
+      refreshYearFilters();
+      if (doc.year && els.scrapYearFilter) {
+        els.scrapYearFilter.value = String(doc.year);
+      }
+      renderScraps();
       renderLibrary();
       renderOmr();
       if (window.innerWidth <= 900) {
@@ -5426,8 +5431,10 @@
       const docs = state.docs.filter((d) => !d.isSample && Number(d.year) === Number(year));
       const docIds = new Set(docs.map((d) => d.id));
       const annotations = {};
+      const memosByDoc = {};
       docs.forEach((d) => {
         if (state.annotations[d.id]) annotations[d.id] = state.annotations[d.id];
+        if (typeof state.memosByDoc[d.id] === 'string') memosByDoc[d.id] = state.memosByDoc[d.id];
       });
       const scraps = state.scraps.filter((s) => Number(s.year) === Number(year)).map((s) => {
         const { dataUrl, ...meta } = s;
@@ -5505,7 +5512,8 @@
         annotations,
         scraps,
         scoreHistory,
-        memo: (typeof memoText !== 'undefined' && memoText) ? memoText.value : (localStorage.getItem('ejuWordMemo') || ''),
+        memosByDoc,
+        memo: (state.activeDocId && docIds.has(state.activeDocId) && typeof state.memosByDoc[state.activeDocId] === 'string') ? state.memosByDoc[state.activeDocId] : '',
         pdfAssets,
         imageAssets
       };
@@ -5608,27 +5616,46 @@
 
       (data.docs || []).forEach((doc) => {
         const idx = state.docs.findIndex((d) => d.id === doc.id);
-        if (idx >= 0) state.docs[idx] = { ...state.docs[idx], ...doc };
+        if (idx >= 0) state.docs[idx] = silent ? { ...doc, ...state.docs[idx] } : { ...state.docs[idx], ...doc };
         else state.docs.push(doc);
       });
       Object.entries(data.annotations || {}).forEach(([docId, pages]) => {
-        state.annotations[docId] = pages;
+        if (!silent) {
+          state.annotations[docId] = pages;
+          return;
+        }
+        const merged = { ...(state.annotations[docId] || {}) };
+        Object.entries(pages || {}).forEach(([pNum, list]) => {
+          const localList = merged[pNum];
+          if (!Array.isArray(localList) || localList.length === 0) {
+            merged[pNum] = list;
+          }
+        });
+        state.annotations[docId] = merged;
       });
       (data.scraps || []).forEach((scrap) => {
         if (!state.scraps.some((s) => s.id === scrap.id)) state.scraps.push({ ...scrap, hasIdbImage: true });
       });
-      Object.entries(data.omr || {}).forEach(([key, value]) => { state.omr[key] = value; });
+      Object.entries(data.omr || {}).forEach(([key, value]) => { if (!silent || !state.omr[key]) state.omr[key] = value; });
       const restoredOmrCache = loadOmrByKeyCache();
-      Object.entries(data.omrByKey || {}).forEach(([key, value]) => { restoredOmrCache[key] = value; });
+      Object.entries(data.omrByKey || {}).forEach(([key, value]) => { if (!silent || !restoredOmrCache[key]) restoredOmrCache[key] = value; });
       saveOmrByKeyCache(restoredOmrCache);
       (data.scoreHistory || []).forEach((item) => {
         if (!state.scoreHistory.some((old) => old.id === item.id)) state.scoreHistory.push(item);
       });
-      if (typeof data.memo === 'string' && typeof memoText !== 'undefined' && memoText) {
-        const lines = [...memoText.value.split('\n'), ...data.memo.split('\n')].filter((line) => line.trim());
-        memoText.value = [...new Set(lines)].join('\n');
-        saveMemo();
+      if (data.memosByDoc && typeof data.memosByDoc === 'object') {
+        Object.entries(data.memosByDoc).forEach(([docId, val]) => {
+          if (typeof val === 'string' && (!silent || !state.memosByDoc[docId])) state.memosByDoc[docId] = val;
+        });
+      } else if (typeof data.memo === 'string' && data.memo.trim()) {
+        // 구버전 단일 memo 백업은 해당 연도 문서에만 격리 복원 (다른 연도로 번지지 않게)
+        const yearDocs = (data.docs || []).filter((d) => Number(d.year) === Number(year));
+        const targetDoc = yearDocs.find((d) => d.id === state.activeDocId) || yearDocs[0];
+        if (targetDoc && !state.memosByDoc[targetDoc.id]) {
+          state.memosByDoc[targetDoc.id] = data.memo;
+        }
       }
+      if (typeof syncMemoForActiveDoc === 'function') syncMemoForActiveDoc();
       persistState(true);
       renderLibrary();
       renderScraps();
@@ -5647,18 +5674,26 @@
         ensureGoogleToken(() => restoreBackupFromDrive());
         return;
       }
-      try {
-        setDriveAuthStatus(`${year}년 EJU 백업(JSON)을 찾는 중...`, 'info');
-        const res = await restoreYearBackupJsonOnly(year, { silent: false });
-        setDriveAuthStatus(`${year}년 초경량 복원 완료 · 메모/주석/OMR 반영 (신규 PDF ${res.downloadedPdfs}개)`, 'ok');
-        showToast(`${year}년 EJU 백업을 복원했습니다.`);
-      } catch (err) {
-        const msg = `연도별 복원 실패: ${err && err.message ? err.message : '오류'}`;
-        setDriveAuthStatus(msg, 'error');
-        showToast(msg);
-      }
+      askConfirm(
+        `${year}년 백업 복원 확인`,
+        '백업에 있는 문서의 필기·메모·OMR은 백업 시점의 내용으로 바뀝니다. 계속할까요?',
+        async () => {
+          try {
+            setDriveAuthStatus(`${year}년 EJU 백업(JSON)을 찾는 중...`, 'info');
+            const res = await restoreYearBackupJsonOnly(year, { silent: false });
+            renderAnnotations();
+            setDriveAuthStatus(`${year}년 초경량 복원 완료 · 메모/주석/OMR 반영 (신규 PDF ${res.downloadedPdfs}개)`, 'ok');
+            showToast(`${year}년 EJU 백업을 복원했습니다.`);
+          } catch (err) {
+            const msg = `연도별 복원 실패: ${err && err.message ? err.message : '오류'}`;
+            setDriveAuthStatus(msg, 'error');
+            showToast(msg);
+          }
+        },
+        '복원',
+        false
+      );
     }
-
 
 
     // Bind Drive Modal UI events
@@ -5715,7 +5750,9 @@
       askConfirm(
         `${label} 백업 덮어쓰기 확인`,
         `현재 상태(메모·주석·OMR·성적·스크랩)로 Google Drive의 backup-${yr || '연도'}.json을 덮어씁니다. 실수로 지운 내용이 없는지 확인 후 진행하세요.`,
-        () => uploadBackupToDrive(false, true)
+        () => uploadBackupToDrive(false, true),
+        '백업 실행',
+        false
       );
     });
     $('omrDriveLoadBtn').addEventListener('click', () => restoreBackupFromDrive());
@@ -6060,11 +6097,22 @@
         const dataUrl = getScrapDataUrl(s) || await loadScrapImage(s.id) || '';
         fullScraps.push({ ...s, dataUrl });
       }
+      const fullAnnotations = JSON.parse(JSON.stringify(state.annotations));
+      for (const pages of Object.values(fullAnnotations)) {
+        for (const list of Object.values(pages || {})) {
+          for (const item of (Array.isArray(list) ? list : [])) {
+            if (item && item.type === 'image' && !item.dataUrl) {
+              item.dataUrl = await loadPastedImageBlob(item.id) || undefined;
+            }
+          }
+        }
+      }
       const payload = {
         version: 2,
         exportedAt: new Date().toISOString(),
         docs: state.docs,
-        annotations: state.annotations,
+        annotations: fullAnnotations,
+        memosByDoc: state.memosByDoc,
         scraps: fullScraps,
         omr: state.omr,
         scoreHistory: state.scoreHistory,
@@ -6100,6 +6148,12 @@
           Object.entries(data.annotations).forEach(([docId, pages]) => {
             if (!state.annotations[docId]) state.annotations[docId] = pages;
           });
+        }
+        if (data.memosByDoc && typeof data.memosByDoc === 'object') {
+          Object.entries(data.memosByDoc).forEach(([docId, val]) => {
+            if (typeof val === 'string' && !state.memosByDoc[docId]) state.memosByDoc[docId] = val;
+          });
+          syncMemoForActiveDoc();
         }
         if (Array.isArray(data.scraps)) {
           for (const s of data.scraps) {
@@ -6147,16 +6201,30 @@
     const MEMO_KEY = 'ejuWordMemo';
     const memoText = $('memoText');
     let _memoPersistTimer = null;
+    const syncMemoForActiveDoc = () => {
+      if (!memoText) return;
+      const docId = state.activeDocId;
+      if (!docId) { memoText.value = ''; return; }
+      if (typeof state.memosByDoc[docId] === 'string') {
+        memoText.value = state.memosByDoc[docId];
+      } else {
+        memoText.value = '';
+      }
+    };
     const saveMemo = () => {
       try {
-        localStorage.setItem(MEMO_KEY, memoText.value);
+        if (state.activeDocId) {
+          state.memosByDoc[state.activeDocId] = memoText.value;
+        } else {
+          localStorage.setItem(MEMO_KEY, memoText.value);
+        }
         clearTimeout(_memoPersistTimer);
         _memoPersistTimer = setTimeout(() => persistState(), 800);
       } catch (e) {
         showToast('메모를 저장하지 못했습니다.');
       }
     };
-    try { memoText.value = localStorage.getItem(MEMO_KEY) || ''; } catch (e) {}
+    syncMemoForActiveDoc();
     memoText.addEventListener('input', saveMemo);
     const showMemo = (show) => $('memoPanel').classList.toggle('hidden', !show);
     if (window.innerWidth <= 900) showMemo(false);
